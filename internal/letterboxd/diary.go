@@ -23,12 +23,13 @@ func parseDiary(doc *goquery.Document) ([]DiaryEntry, error) {
 			currentYear = year
 		}
 
-		titleSel := row.Find("h2.name a").First()
+		titleSel := row.Find("h2.primaryname a, h2.name a").First()
 		title := strings.TrimSpace(titleSel.Text())
-		filmURL, _ := titleSel.Attr("href")
-		if filmURL != "" && strings.HasPrefix(filmURL, "/") {
-			filmURL = BaseURL + filmURL
+		filmURL := strings.TrimSpace(row.Find(".js-td-production [data-item-link]").First().AttrOr("data-item-link", ""))
+		if filmURL == "" {
+			filmURL = strings.TrimSpace(titleSel.AttrOr("href", ""))
 		}
+		filmURL = NormalizeFilmURL(filmURL)
 		rating := strings.TrimSpace(row.Find(".col-rating .rating").First().Text())
 		rewatch := strings.Contains(row.Find(".js-td-rewatch").AttrOr("class", ""), "icon-status-on")
 		review := row.Find(".js-td-review a").Length() > 0
