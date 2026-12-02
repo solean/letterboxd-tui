@@ -1,7 +1,9 @@
 package ui
 
 import (
+	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"runtime"
 	"strings"
@@ -177,9 +179,13 @@ func saveDiaryEntryCmd(client *letterboxd.Client, req letterboxd.DiaryEntryReque
 	}
 }
 
-func saveCookieCmd(username, cookie string) tea.Cmd {
+func saveCookieCmd(cookie string) tea.Cmd {
 	return func() tea.Msg {
-		cfg := config.Config{Username: strings.TrimSpace(username), Cookie: strings.TrimSpace(cookie)}
+		cfg, err := config.Load()
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return cookieSavedMsg{err: err}
+		}
+		cfg.Cookie = strings.TrimSpace(cookie)
 		return cookieSavedMsg{err: config.Save(cfg)}
 	}
 }
