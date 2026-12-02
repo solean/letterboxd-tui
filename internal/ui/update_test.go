@@ -58,6 +58,8 @@ func TestUpdateLogModalToggle(t *testing.T) {
 
 func TestUpdateWatchlistResult(t *testing.T) {
 	m := NewModel("jane", nil)
+	m.activeTab = tabFilm
+	m.watchlistPending = true
 	m.film.URL = letterboxd.BaseURL + "/film/inception/"
 	model, _ := m.Update(watchlistResultMsg{inWatchlist: true})
 	out := model.(Model)
@@ -68,6 +70,7 @@ func TestUpdateWatchlistResult(t *testing.T) {
 
 func TestUpdateSearchMsg(t *testing.T) {
 	m := NewModel("jane", nil)
+	m.activeTab = tabSearch
 	results := []letterboxd.SearchResult{{Title: "A"}}
 	model, _ := m.Update(searchMsg{results: results})
 	out := model.(Model)

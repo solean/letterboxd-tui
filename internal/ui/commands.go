@@ -29,20 +29,23 @@ type watchlistMsg struct {
 }
 
 type filmMsg struct {
-	film letterboxd.Film
-	err  error
+	requestID uint64
+	film      letterboxd.Film
+	err       error
 }
 
 type searchMsg struct {
-	results []letterboxd.SearchResult
-	err     error
+	requestID uint64
+	results   []letterboxd.SearchResult
+	err       error
 }
 
 type reviewsMsg struct {
-	reviews []letterboxd.Review
-	err     error
-	kind    string
-	page    int
+	requestID uint64
+	reviews   []letterboxd.Review
+	err       error
+	kind      string
+	page      int
 }
 
 type profileMsg struct {
@@ -75,6 +78,7 @@ type cookieSavedMsg struct {
 }
 
 type watchlistResultMsg struct {
+	requestID   uint64
 	err         error
 	inWatchlist bool
 }
@@ -120,21 +124,21 @@ func fetchWatchlistCmd(client *letterboxd.Client, username string, page int, sor
 	}
 }
 
-func fetchFilmCmd(client *letterboxd.Client, filmURL, username string) tea.Cmd {
+func fetchFilmCmd(client *letterboxd.Client, requestID uint64, filmURL, username string) tea.Cmd {
 	return func() tea.Msg {
 		film, err := client.Film(filmURL, username)
-		return filmMsg{film: film, err: err}
+		return filmMsg{requestID: requestID, film: film, err: err}
 	}
 }
 
-func fetchSearchCmd(client *letterboxd.Client, query string) tea.Cmd {
+func fetchSearchCmd(client *letterboxd.Client, requestID uint64, query string) tea.Cmd {
 	return func() tea.Msg {
 		results, err := client.SearchFilms(query)
-		return searchMsg{results: results, err: err}
+		return searchMsg{requestID: requestID, results: results, err: err}
 	}
 }
 
-func fetchReviewsCmd(client *letterboxd.Client, slug, username string, which string, page int) tea.Cmd {
+func fetchReviewsCmd(client *letterboxd.Client, requestID uint64, slug, username string, which string, page int) tea.Cmd {
 	return func() tea.Msg {
 		var (
 			revs []letterboxd.Review
@@ -148,7 +152,7 @@ func fetchReviewsCmd(client *letterboxd.Client, slug, username string, which str
 		default:
 			err = fmt.Errorf("unknown reviews kind")
 		}
-		return reviewsMsg{reviews: revs, err: err, kind: which, page: page}
+		return reviewsMsg{requestID: requestID, reviews: revs, err: err, kind: which, page: page}
 	}
 }
 
@@ -184,10 +188,10 @@ func saveCookieCmd(username, cookie string) tea.Cmd {
 	}
 }
 
-func setWatchlistCmd(client *letterboxd.Client, req letterboxd.WatchlistRequest, inWatchlist bool) tea.Cmd {
+func setWatchlistCmd(client *letterboxd.Client, requestID uint64, req letterboxd.WatchlistRequest, inWatchlist bool) tea.Cmd {
 	return func() tea.Msg {
 		err := client.SetWatchlist(req, inWatchlist)
-		return watchlistResultMsg{err: err, inWatchlist: inWatchlist}
+		return watchlistResultMsg{requestID: requestID, err: err, inWatchlist: inWatchlist}
 	}
 }
 

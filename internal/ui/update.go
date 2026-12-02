@@ -43,6 +43,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 
 	if rm, ok := msg.(reviewsMsg); ok {
+		if m.activeTab != tabFilm || rm.requestID != m.filmRequestID {
+			return m, nil
+		}
 		switch rm.kind {
 		case "popular":
 			if rm.page <= 1 {
@@ -295,7 +298,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m.profileModal {
 				m = m.openSelectedModalFilm()
 				if m.activeTab == tabFilm {
-					return m, fetchFilmCmd(m.client, m.film.URL, m.username)
+					return m, fetchFilmCmd(m.client, m.filmRequestID, m.film.URL, m.username)
 				}
 				return m, nil
 			}
@@ -305,7 +308,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			} else if m.activeTab == tabProfile || m.activeTab == tabDiary || m.activeTab == tabWatchlist || m.activeTab == tabActivity {
 				m = m.openSelectedFilm()
 				if m.activeTab == tabFilm {
-					return m, fetchFilmCmd(m.client, m.film.URL, m.username)
+					return m, fetchFilmCmd(m.client, m.filmRequestID, m.film.URL, m.username)
 				}
 			}
 		case key.Matches(ev, m.keys.Back):
@@ -337,8 +340,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return m, nil
 				}
 				m.watchlistPending = true
+				m.watchlistRequestID++
 				m.watchlistStatus = "Adding to watchlist..."
-				return m, setWatchlistCmd(m.client, req, true)
+				return m, setWatchlistCmd(m.client, m.watchlistRequestID, req, true)
 			}
 		case key.Matches(ev, m.keys.WatchlistRemove):
 			if m.activeTab == tabFilm && m.hasCookie() {
@@ -356,8 +360,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return m, nil
 				}
 				m.watchlistPending = true
+				m.watchlistRequestID++
 				m.watchlistStatus = "Removing from watchlist..."
-				return m, setWatchlistCmd(m.client, req, false)
+				return m, setWatchlistCmd(m.client, m.watchlistRequestID, req, false)
 			}
 		case key.Matches(ev, m.keys.Open):
 			if m.profileModal {
@@ -463,23 +468,28 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, m.maybeFillCmd()
 	case filmMsg:
+		if m.activeTab != tabFilm || ev.requestID != m.filmRequestID {
+			return m, nil
+		}
 		m.film = ev.film
 		m.filmErr = m.logAndSanitize("film fetch", ev.err)
 		m.loading = false
 		m.refreshModalViewport()
 		if ev.film.Slug != "" {
-			cmds := []tea.Cmd{fetchReviewsCmd(m.client, ev.film.Slug, m.username, "popular", 1)}
+			cmds := []tea.Cmd{fetchReviewsCmd(m.client, m.filmRequestID, ev.film.Slug, m.username, "popular", 1)}
 			if m.hasCookie() {
-				cmds = append(cmds, fetchReviewsCmd(m.client, ev.film.Slug, m.username, "friends", 1))
+				cmds = append(cmds, fetchReviewsCmd(m.client, m.filmRequestID, ev.film.Slug, m.username, "friends", 1))
 			}
 			return m, tea.Batch(cmds...)
 		}
 	case searchMsg:
+		if m.activeTab != tabSearch || ev.requestID != m.searchRequestID {
+			return m, nil
+		}
 		m.searchResults = ev.results
 		m.searchErr = m.logAndSanitize("search", ev.err)
 		m.searchLoading = false
 		m.searchList.selected = 0
-		m.searchFocusInput = false
 		m.syncViewportToSelection()
 	case activityMsg:
 		if ev.after == "" {
@@ -534,6 +544,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.profileErr = ev.err
 		}
 	case watchlistResultMsg:
+		if m.activeTab != tabFilm || !m.watchlistPending || ev.requestID != m.watchlistRequestID {
+			if ev.err != nil {
+				logging.LogError("watchlist update", ev.err)
+				return m, nil
+			}
+			// The write still changed the account's watchlist after the user left the film.
+			return m, fetchWatchlistCmd(m.client, m.username, 1, m.watchlistSortParam())
+		}
 		m.watchlistPending = false
 		if ev.err != nil {
 			err := m.logAndSanitize("watchlist update", ev.err)
@@ -549,8 +567,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.refreshModalViewport()
 		m.loading = true
+		m.filmRequestID++
 		return m, tea.Batch(
-			fetchFilmCmd(m.client, m.film.URL, m.username),
+			fetchFilmCmd(m.client, m.filmRequestID, m.film.URL, m.username),
 			fetchWatchlistCmd(m.client, m.username, 1, m.watchlistSortParam()),
 		)
 	}
@@ -608,17 +627,18 @@ func (m *Model) handleSearchKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 				return nil, true
 			}
 			m.searchLoading = true
+			m.searchRequestID++
 			m.searchErr = nil
 			m.searchResults = nil
 			m.searchFocusInput = false
 			m.searchInput.Blur()
 			m.resizeViewport()
-			return fetchSearchCmd(m.client, query), true
+			return fetchSearchCmd(m.client, m.searchRequestID, query), true
 		}
 		updated := m.openSelectedFilm()
 		*m = updated
 		if m.activeTab == tabFilm {
-			return fetchFilmCmd(m.client, m.film.URL, m.username), true
+			return fetchFilmCmd(m.client, m.filmRequestID, m.film.URL, m.username), true
 		}
 		return nil, true
 	case key.Matches(msg, m.keys.SearchTab):
@@ -768,7 +788,8 @@ func (m Model) updateLogModal(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.logForm.status = "Saved!"
 		m.loading = true
-		return m, fetchFilmCmd(m.client, m.film.URL, m.username)
+		m.filmRequestID++
+		return m, fetchFilmCmd(m.client, m.filmRequestID, m.film.URL, m.username)
 	default:
 		if m.logForm.submitting {
 			var cmd tea.Cmd
