@@ -696,6 +696,12 @@ func (m *Model) handleJumpKeys(msg tea.KeyMsg) bool {
 func (m Model) updateLogModal(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch typed := msg.(type) {
 	case tea.KeyMsg:
+		if m.logForm.submitting {
+			if key.Matches(typed, m.keys.QuitAll) {
+				return m, tea.Quit
+			}
+			return m, nil
+		}
 		switch {
 		case key.Matches(typed, m.keys.Help):
 			m.help.ShowAll = !m.help.ShowAll
