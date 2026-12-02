@@ -29,7 +29,8 @@ func (m Model) View() string {
 	case tabFollowing:
 		body = renderActivityWithStatus(m.following, m.followErr, m.followMoreErr, m.followList.selected, m.width, m.followLoadingMore, m.followDone, theme)
 	case tabSearch:
-		body = renderSearch(m, theme)
+		tabLine = lipgloss.JoinVertical(lipgloss.Left, tabLine, renderSearchHeader(m, theme))
+		body = renderSearchResults(m, theme)
 	}
 
 	footer := renderHelp(m, theme, m.width)
@@ -263,16 +264,19 @@ func renderProfileContent(profile letterboxd.Profile, err error, loading bool, p
 	return lipgloss.JoinVertical(lipgloss.Left, rows...)
 }
 
-func renderSearch(m Model, theme themeStyles) string {
-	var rows []string
-	rows = append(rows, theme.subtle.Render("Search films"))
-
-	line := "Query: " + m.searchInput.View()
+func renderSearchHeader(m Model, theme themeStyles) string {
+	style := theme.item
 	if m.searchFocusInput {
-		rows = append(rows, theme.itemSel.Render(line))
-	} else {
-		rows = append(rows, theme.item.Render(line))
+		style = theme.itemSel
 	}
+	return lipgloss.JoinVertical(lipgloss.Left,
+		theme.subtle.Render("Search films"),
+		style.Render("Query: "+m.searchInput.View()),
+	)
+}
+
+func renderSearchResults(m Model, theme themeStyles) string {
+	var rows []string
 
 	if m.searchLoading {
 		rows = append(rows, theme.dim.Render("Searching…"))

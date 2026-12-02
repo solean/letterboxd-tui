@@ -301,6 +301,7 @@ func (m *Model) moveModalProfileSelection(delta int) {
 
 func (m *Model) resetTabPosition() {
 	if m.activeTab == m.lastTab {
+		m.resizeViewport()
 		return
 	}
 	m.viewport.YOffset = 0
@@ -337,11 +338,17 @@ func (m *Model) resizeViewport() {
 	tabLine := renderTabs(*m, theme)
 	footer := renderHelp(*m, theme, m.width)
 	chromeHeight := lipgloss.Height(header) + lipgloss.Height(tabLine) + lipgloss.Height(footer)
+	if m.activeTab == tabSearch {
+		chromeHeight += lipgloss.Height(renderSearchHeader(*m, theme))
+	}
 	bodyHeight := max(1, m.height-chromeHeight)
 
 	m.viewport.Width = m.width
 	m.viewport.Height = bodyHeight
 	m.help.Width = m.width
+	if m.activeTab == tabSearch {
+		m.syncViewportToSelection()
+	}
 }
 
 func (m *Model) pageSelection(dir int) {
