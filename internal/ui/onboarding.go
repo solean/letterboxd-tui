@@ -157,8 +157,8 @@ func (m onboardingModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.spinner, cmd = m.spinner.Update(msg)
 		return m, cmd
 	case tea.KeyMsg:
-		switch msg.String() {
-		case "ctrl+c", "q":
+		editing := m.stage == stageUsername || m.stage == stageCookie && !m.cookieHelp
+		if msg.Type == tea.KeyCtrlC || (msg.String() == "q" && !editing) {
 			m.result.Cancelled = true
 			return m, tea.Quit
 		}
@@ -232,6 +232,13 @@ func (m onboardingModel) updateUsername(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m onboardingModel) updateCookie(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if key, ok := msg.(tea.KeyMsg); ok {
+		if m.cookieHelp {
+			switch key.String() {
+			case "esc", "f1", "?", "h":
+				m.cookieHelp = false
+			}
+			return m, nil
+		}
 		switch key.String() {
 		case "enter":
 			value := strings.TrimSpace(m.cookie.Value())
@@ -242,19 +249,15 @@ func (m onboardingModel) updateCookie(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.result.Cookie = value
 			return m.advance(), nil
 		case "esc":
-			if m.cookieHelp {
-				m.cookieHelp = false
-				return m, nil
-			}
 			m.result.Cookie = ""
 			return m.advance(), nil
-		case "shift+tab", "up":
+		case "shift+tab":
 			if m.hasStep(stageUsername) {
 				m.setStage(stageUsername)
 				return m, nil
 			}
-		case "?", "h":
-			m.cookieHelp = !m.cookieHelp
+		case "f1":
+			m.cookieHelp = true
 			return m, nil
 		}
 	}
@@ -375,7 +378,7 @@ func (m onboardingModel) renderCookie() string {
 	if m.cookieWarn != "" {
 		helper = lipgloss.JoinVertical(lipgloss.Left, helper, styles.warning.Render(m.cookieWarn))
 	}
-	footer := styles.footer.Render("enter continue • esc skip • shift+tab back • ? help")
+	footer := styles.footer.Render("enter continue • esc skip • shift+tab back • F1 help")
 
 	return m.renderPanel(step, title, sub, input, helper, footer)
 }
@@ -400,7 +403,7 @@ func (m onboardingModel) renderCookieHelp() string {
 		"5) Paste it here. Keep it private.",
 	}
 	important := styles.warning.Render("Make sure the cookie includes com.xk72.webparts.csrf=...")
-	footer := styles.footer.Render("esc back • ? back")
+	footer := styles.footer.Render("esc back • F1 back")
 	body := strings.Join(lines, "\n")
 	if m.configPath != "" {
 		path := truncate(m.configPath, max(20, m.width-12))

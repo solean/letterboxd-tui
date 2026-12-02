@@ -111,6 +111,14 @@ func (f *logForm) focusField(idx int) {
 	}
 }
 
+func (f logForm) editingText() bool {
+	switch f.focus {
+	case logFieldRating, logFieldDate, logFieldTags, logFieldReview:
+		return true
+	}
+	return false
+}
+
 func (f logForm) privacyLabel() string {
 	idx := clamp(f.privacyIndex, 0, len(privacyOptions)-1)
 	return privacyOptions[idx]

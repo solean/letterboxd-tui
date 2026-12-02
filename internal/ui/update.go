@@ -598,6 +598,11 @@ func (m *Model) handleSearchKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	if m.activeTab != tabSearch {
 		return nil, false
 	}
+	if m.searchFocusInput && editorOwnsKey(msg) {
+		var cmd tea.Cmd
+		m.searchInput, cmd = m.searchInput.Update(msg)
+		return cmd, true
+	}
 	switch {
 	case key.Matches(msg, m.keys.QuitAll, m.keys.Quit, m.keys.Help, m.keys.NextTab, m.keys.PrevTab):
 		return nil, false
@@ -693,10 +698,23 @@ func (m *Model) handleJumpKeys(msg tea.KeyMsg) bool {
 	return true
 }
 
+// Printable characters and horizontal cursor movement belong to focused editors.
+func editorOwnsKey(msg tea.KeyMsg) bool {
+	switch msg.Type {
+	case tea.KeyRunes, tea.KeySpace, tea.KeyLeft, tea.KeyRight:
+		return true
+	}
+	return false
+}
+
 func (m Model) updateLogModal(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch typed := msg.(type) {
 	case tea.KeyMsg:
 		switch {
+		case m.logForm.editingText() && editorOwnsKey(typed):
+			break // Forward the key to the focused field below.
+		case key.Matches(typed, m.keys.QuitAll):
+			return m, tea.Quit
 		case key.Matches(typed, m.keys.Help):
 			m.help.ShowAll = !m.help.ShowAll
 			m.resizeViewport()
@@ -794,11 +812,9 @@ func (m Model) updateCookieModal(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch typed := msg.(type) {
 	case tea.KeyMsg:
 		switch {
-		case key.Matches(typed, m.keys.Help):
-			m.help.ShowAll = !m.help.ShowAll
-			m.resizeViewport()
-			return m, nil
-		case key.Matches(typed, m.keys.Cancel, m.keys.ModalBack):
+		case key.Matches(typed, m.keys.QuitAll):
+			return m, tea.Quit
+		case key.Matches(typed, m.keys.Cancel):
 			if m.cookieSaving {
 				return m, nil
 			}
