@@ -52,10 +52,7 @@ func main() {
 		os.Exit(1)
 	}
 	if setupFlag {
-		state.needUsername = true
-		state.needCookie = true
-		state.username = ""
-		state.cookie = ""
+		state.restartSetup()
 	}
 	if noCookieFlag {
 		state.cookie = ""
@@ -127,6 +124,14 @@ type startupState struct {
 	configDirty  bool
 	needUsername bool
 	needCookie   bool
+}
+
+func (s *startupState) restartSetup() {
+	s.username = ""
+	s.cookie = ""
+	s.config.Cookie = ""
+	s.needUsername = true
+	s.needCookie = true
 }
 
 func resolveStartup(userFlag string) (startupState, error) {
