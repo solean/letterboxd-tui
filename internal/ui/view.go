@@ -336,8 +336,8 @@ func renderFilm(m Model, theme themeStyles) string {
 				userLine += " "
 			}
 			userLine += styleRating(m.film.UserRating, theme)
-			rows = append(rows, theme.subtle.Render(userLine))
 		}
+		rows = append(rows, theme.subtle.Render(userLine))
 	}
 	if inWatchlist, ok := m.watchlistState(); ok {
 		label := ""

@@ -147,6 +147,14 @@ func TestRenderFilm(t *testing.T) {
 	}
 }
 
+func TestRenderUnratedViewingStatus(t *testing.T) {
+	m := Model{film: letterboxd.Film{Title: "Inception", UserStatus: "Watched"}}
+	out := stripANSI(renderFilm(m, newTheme()))
+	if !strings.Contains(out, "You: Watched") {
+		t.Fatalf("missing viewing status: %q", out)
+	}
+}
+
 func TestRenderLogForm(t *testing.T) {
 	theme := newTheme()
 	m := Model{film: letterboxd.Film{Title: "Inception"}, logForm: newLogForm(letterboxd.Film{})}
