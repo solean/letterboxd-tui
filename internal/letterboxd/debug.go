@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"runtime/debug"
 	"sort"
 	"strings"
@@ -28,8 +29,29 @@ func (e debugError) Unwrap() error {
 	return e.err
 }
 
+// diagnosticError keeps the underlying cause available to errors.Is and errors.As.
+type diagnosticError struct {
+	cause   error
+	message string
+}
+
+func (e diagnosticError) Error() string { return e.message }
+func (e diagnosticError) Unwrap() error { return e.cause }
+
 func (c *Client) wrapDebug(err error) error {
-	if err == nil || c == nil || !c.Debug {
+	if err == nil || c == nil {
+		return err
+	}
+	// Transport errors, redirects and response bodies can echo the token even
+	// when the request headers themselves have been redacted.
+	if csrf := cookieValue(c.Cookie, "com.xk72.webparts.csrf"); csrf != "" {
+		message := err.Error()
+		redacted := strings.NewReplacer(url.QueryEscape(csrf), "<redacted>", csrf, "<redacted>").Replace(message)
+		if redacted != message {
+			err = diagnosticError{cause: err, message: redacted}
+		}
+	}
+	if !c.Debug {
 		return err
 	}
 	var existing debugError
@@ -48,7 +70,7 @@ func (c *Client) httpStatusErrorWithBody(req *http.Request, resp *http.Response,
 		return c.wrapDebug(errors.New("unexpected nil response"))
 	}
 	if !c.Debug {
-		return fmt.Errorf("unexpected status %d for %s", resp.StatusCode, req.URL.String())
+		return c.wrapDebug(fmt.Errorf("unexpected status %d for %s", resp.StatusCode, req.URL.String()))
 	}
 	lines := []string{fmt.Sprintf("unexpected status %d for %s", resp.StatusCode, req.URL.String())}
 	if body != "" {
@@ -105,7 +127,7 @@ func formatHeaders(headers http.Header) string {
 
 func formatHeaderValue(key string, values []string) string {
 	switch strings.ToLower(key) {
-	case "cookie", "set-cookie", "authorization":
+	case "cookie", "set-cookie", "authorization", "x-csrf-token":
 		return "<redacted>"
 	}
 	return strings.Join(values, ",")
