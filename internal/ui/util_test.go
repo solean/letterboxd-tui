@@ -69,3 +69,21 @@ func TestFormatWhen(t *testing.T) {
 		t.Fatalf("unexpected format: %q", got)
 	}
 }
+
+func TestTruncateGraphemesAndStyles(t *testing.T) {
+	for _, tc := range []struct {
+		input string
+		width int
+		want  string
+	}{
+		{"東京物語", 5, "東京…"},
+		{"👩‍🚀 mission", 3, "👩‍🚀…"},
+		{"\x1b[31m東京物語\x1b[0m", 5, "\x1b[31m東京…\x1b[0m"},
+		{"映画", 1, "…"},
+		{"映画", 4, "映画"},
+	} {
+		if got := truncate(tc.input, tc.width); got != tc.want {
+			t.Errorf("truncate(%q, %d) = %q, want %q", tc.input, tc.width, got, tc.want)
+		}
+	}
+}
