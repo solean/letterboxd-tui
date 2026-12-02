@@ -1,8 +1,6 @@
 package letterboxd
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -101,18 +99,9 @@ func (c *Client) SaveDiaryEntry(req DiaryEntryRequest) error {
 			return c.wrapDebug(err)
 		}
 		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
-			if req.JSONResponse {
-				body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-				resp.Body.Close()
-				if err != nil {
-					return c.wrapDebug(err)
-				}
-				if errMsg := diarySaveError(body); errMsg != "" {
-					return c.wrapDebug(fmt.Errorf("save diary entry failed: %s", errMsg))
-				}
-				return nil
+			if err := verifyWriteResponse(resp, http.MethodPost); err != nil {
+				return c.wrapDebug(fmt.Errorf("save diary entry failed: %w", err))
 			}
-			resp.Body.Close()
 			return nil
 		}
 		snippet := ""
@@ -138,55 +127,6 @@ func (c *Client) SaveDiaryEntry(req DiaryEntryRequest) error {
 		return c.wrapDebug(fmt.Errorf("save diary entry failed: status %d", resp.StatusCode))
 	}
 	return c.wrapDebug(errors.New("save diary entry failed: retry attempts exhausted"))
-}
-
-func diarySaveError(body []byte) string {
-	trimmed := bytes.TrimSpace(body)
-	if len(trimmed) == 0 || !json.Valid(trimmed) {
-		return ""
-	}
-	var payload map[string]interface{}
-	if err := json.Unmarshal(trimmed, &payload); err != nil {
-		return ""
-	}
-	if errMsg := extractJSONError(payload); errMsg != "" {
-		return errMsg
-	}
-	if success, ok := payload["success"].(bool); ok && !success {
-		if msg := extractJSONMessage(payload["message"]); msg != "" {
-			return msg
-		}
-		if msg := extractJSONMessage(payload["messages"]); msg != "" {
-			return msg
-		}
-		return "unknown error"
-	}
-	if result, ok := payload["result"].(bool); ok {
-		if !result {
-			if msg := extractJSONMessage(payload["message"]); msg != "" {
-				return msg
-			}
-			if msg := extractJSONMessage(payload["messages"]); msg != "" {
-				return msg
-			}
-			return "unknown error"
-		}
-		return ""
-	}
-	result := strings.ToLower(extractJSONString(payload, "result"))
-	if result != "" && result != "success" && result != "ok" && result != "true" {
-		if msg := extractJSONMessage(payload["message"]); msg != "" {
-			return msg
-		}
-		if msg := extractJSONMessage(payload["messages"]); msg != "" {
-			return msg
-		}
-		if result == "false" {
-			return "unknown error"
-		}
-		return result
-	}
-	return ""
 }
 
 func extractJSONError(payload map[string]interface{}) string {
