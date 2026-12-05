@@ -49,6 +49,9 @@ func (c *Client) SetWatchlist(req WatchlistRequest, inWatchlist bool) error {
 		if err == nil {
 			return nil
 		}
+		if errors.Is(err, errUnconfirmedWrite) {
+			return err
+		}
 		lastErr = c.wrapDebug(err)
 	}
 
@@ -115,7 +118,9 @@ func (c *Client) patchWatchlist(reqURL, csrf, referer string, inWatchlist bool) 
 			return c.wrapDebug(err)
 		}
 		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
-			resp.Body.Close()
+			if err := verifyWriteResponse(resp, http.MethodPatch); err != nil {
+				return c.wrapDebug(fmt.Errorf("watchlist update failed: %w", err))
+			}
 			return nil
 		}
 		snippet := ""
@@ -174,7 +179,9 @@ func (c *Client) postWatchlist(reqURL string, values url.Values, referer string)
 		}
 		lastStatus = resp.StatusCode
 		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
-			resp.Body.Close()
+			if err := verifyWriteResponse(resp, http.MethodPost); err != nil {
+				return resp.StatusCode, c.wrapDebug(fmt.Errorf("watchlist update failed: %w", err))
+			}
 			return resp.StatusCode, nil
 		}
 		snippet := ""
