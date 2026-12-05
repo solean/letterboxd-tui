@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 )
 
 func max(a, b int) int {
@@ -35,10 +36,7 @@ func truncate(s string, width int) string {
 	if width <= 0 {
 		return s
 	}
-	if lipgloss.Width(s) <= width {
-		return s
-	}
-	return lipgloss.PlaceHorizontal(width, lipgloss.Left, s[:max(0, width-1)]+"…")
+	return ansi.Truncate(s, width, "…")
 }
 
 func compactSpaces(s string) string {
