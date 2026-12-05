@@ -99,16 +99,20 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.maybeLoadMoreReviewsCmd()
 	}
 
-	if m.cookieModal {
-		return m.updateCookieModal(msg)
-	}
-
-	if m.logModal {
-		return m.updateLogModal(msg)
-	}
-
 	switch ev := msg.(type) {
+	case cookieSavedMsg:
+		return m.updateCookieModal(ev)
+	case logResultMsg:
+		if m.logModal {
+			return m.updateLogModal(ev)
+		}
 	case tea.KeyMsg:
+		if m.cookieModal {
+			return m.updateCookieModal(ev)
+		}
+		if m.logModal {
+			return m.updateLogModal(ev)
+		}
 		if cmd, handled := m.handleSearchKey(ev); handled {
 			return m, cmd
 		}
@@ -558,6 +562,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			fetchFilmCmd(m.client, m.film.URL, m.username),
 			fetchWatchlistCmd(m.client, m.username, 1, m.watchlistSortParam()),
 		)
+	default:
+		// Forward widget messages such as clipboard and cursor events to the active form.
+		if m.cookieModal {
+			return m.updateCookieModal(msg)
+		}
+		if m.logModal {
+			return m.updateLogModal(msg)
+		}
 	}
 	return m, nil
 }
@@ -715,6 +727,7 @@ func (m Model) updateLogModal(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case key.Matches(typed, m.keys.Cancel, m.keys.ModalBack):
 			m.logModal = false
 			m.logForm.submitting = false
+			m.refreshModalViewport()
 			m.resizeViewport()
 			return m, nil
 		case key.Matches(typed, m.keys.NextTab):
@@ -815,6 +828,7 @@ func (m Model) updateCookieModal(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			m.cookieModal = false
 			m.cookieStatus = ""
+			m.refreshModalViewport()
 			m.resizeViewport()
 			return m, nil
 		case key.Matches(typed, m.keys.Select, m.keys.Submit):
@@ -852,6 +866,7 @@ func (m Model) updateCookieModal(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.cookiePending = ""
 		m.cookieModal = false
 		m.cookieStatus = ""
+		m.refreshModalViewport()
 		m.loading = true
 		m.resetPagination()
 		cmds := []tea.Cmd{
