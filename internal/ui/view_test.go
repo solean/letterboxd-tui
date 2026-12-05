@@ -123,12 +123,12 @@ func TestRenderProfileContent(t *testing.T) {
 func TestRenderSearch(t *testing.T) {
 	theme := newTheme()
 	m := Model{searchLoading: true}
-	out := stripANSI(renderSearch(m, theme))
+	out := stripANSI(renderSearchResults(m, theme))
 	if !strings.Contains(out, "Searching") {
 		t.Fatalf("unexpected search output: %q", out)
 	}
 	m = Model{searchResults: []letterboxd.SearchResult{{Title: "Memento", Year: "2000"}}}
-	out = stripANSI(renderSearch(m, theme))
+	out = stripANSI(renderSearchResults(m, theme))
 	if !strings.Contains(out, "Memento (2000)") {
 		t.Fatalf("unexpected search results: %q", out)
 	}
