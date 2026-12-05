@@ -1,6 +1,7 @@
 package letterboxd
 
 import (
+	"regexp"
 	"strings"
 
 	"github.com/PuerkitoBio/goquery"
@@ -38,21 +39,11 @@ func parseFilm(doc *goquery.Document, url string) (Film, error) {
 	return film, nil
 }
 
+var runtimePattern = regexp.MustCompile(`(?i)\b(?:[0-9]+\s*(?:hours?|hrs?|h)(?:\s*[0-9]+\s*(?:minutes?|mins?|m))?|[0-9]+\s*(?:minutes?|mins?|m))\b`)
+
 func findRuntime(doc *goquery.Document) string {
-	text := compactSpaces(doc.Find("p.text-link.text-footer").First().Text())
-	if text == "" {
-		return ""
-	}
-	fields := strings.Fields(text)
-	for i := 0; i < len(fields); i++ {
-		if strings.HasSuffix(fields[i], "mins") {
-			return fields[i]
-		}
-		if i+1 < len(fields) && strings.HasSuffix(fields[i+1], "mins") {
-			return fields[i] + " " + fields[i+1]
-		}
-	}
-	return ""
+	footer := compactSpaces(doc.Find("p.text-link.text-footer").First().Text())
+	return runtimePattern.FindString(footer)
 }
 
 func parseTopBilledCast(doc *goquery.Document, limit int) []string {

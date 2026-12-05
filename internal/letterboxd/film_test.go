@@ -43,8 +43,8 @@ func TestParseFilm(t *testing.T) {
 }
 
 func TestFindRuntime(t *testing.T) {
-	doc := docFromHTML(t, `<p class="text-link text-footer">2 hrs 5 mins</p>`)
-	if got := findRuntime(doc); got != "5 mins" {
+	doc := docFromHTML(t, `<p class="text-link text-footer">2 hrs 5 mins &nbsp; More at IMDb</p>`)
+	if got := findRuntime(doc); got != "2 hrs 5 mins" {
 		t.Fatalf("unexpected runtime: %q", got)
 	}
 }
