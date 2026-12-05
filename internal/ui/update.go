@@ -354,7 +354,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return m, nil
 				}
 				inWatchlist, ok := m.watchlistState()
-				if !ok || !inWatchlist {
+				if ok && !inWatchlist {
 					return m, nil
 				}
 				req, err := m.buildWatchlistRequest()
@@ -447,7 +447,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.watchErr = m.logAndSanitize("watchlist fetch", ev.err)
 			m.watchlistLoaded = true
 			m.watchPage = max(1, ev.page)
-			m.watchDone = ev.err == nil && len(ev.items) == 0
+			m.watchlistComplete = ev.err == nil && len(ev.items) == 0
+			m.watchDone = m.watchlistComplete
 			m.watchLoadingMore = false
 			m.watchMoreErr = nil
 			m.loading = false
@@ -465,6 +466,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			var added int
 			m.watchlist, added = appendWatchlistItems(m.watchlist, ev.items)
 			if added == 0 {
+				m.watchlistComplete = len(ev.items) == 0
 				m.watchDone = true
 			} else {
 				m.watchPage = ev.page

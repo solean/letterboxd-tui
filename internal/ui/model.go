@@ -46,6 +46,7 @@ type Model struct {
 	diary                    []letterboxd.DiaryEntry
 	watchlist                []letterboxd.WatchlistItem
 	watchlistLoaded          bool
+	watchlistComplete        bool
 	activity                 []letterboxd.ActivityItem
 	following                []letterboxd.ActivityItem
 	searchResults            []letterboxd.SearchResult
@@ -1091,7 +1092,7 @@ func (m Model) watchlistState() (bool, bool) {
 			return true, true
 		}
 	}
-	return false, true
+	return false, m.watchDone && m.watchlistComplete
 }
 
 func (m Model) modalOpen() bool {

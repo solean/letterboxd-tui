@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -29,6 +30,9 @@ func (c *Client) RemoveFromWatchlist(req WatchlistRequest) error {
 func (c *Client) SetWatchlist(req WatchlistRequest, inWatchlist bool) error {
 	watchlistID := strings.TrimSpace(req.WatchlistID)
 	slug := strings.TrimSpace(req.FilmSlug)
+	if slug == "" {
+		slug = FilmSlug(req.Referer)
+	}
 	filmID := strings.TrimSpace(req.FilmID)
 	if watchlistID == "" && slug == "" && filmID == "" {
 		return c.wrapDebug(errors.New("missing film id"))
@@ -39,10 +43,14 @@ func (c *Client) SetWatchlist(req WatchlistRequest, inWatchlist bool) error {
 	}
 
 	var lastErr error
+	var current *bool
 	if watchlistID == "" && slug != "" {
-		if meta, err := c.filmJSON(slug); err == nil && meta.LID != "" {
-			watchlistID = meta.LID
+		meta, err := c.filmJSON(slug)
+		if err != nil {
+			return err
 		}
+		watchlistID = meta.LID
+		current = meta.InWatchlist
 	}
 	if watchlistID != "" {
 		err := c.patchWatchlist(fmt.Sprintf("%s/api/v0/me/watchlist/%s", BaseURL, watchlistID), csrf, req.Referer, inWatchlist)
@@ -55,37 +63,56 @@ func (c *Client) SetWatchlist(req WatchlistRequest, inWatchlist bool) error {
 		lastErr = c.wrapDebug(err)
 	}
 
+	// Legacy handlers can toggle membership. Only write when we can read the
+	// film's current state, and check it again before reporting success.
+	if slug == "" {
+		if lastErr != nil {
+			return lastErr
+		}
+		return c.wrapDebug(errors.New("cannot verify watchlist membership without a film slug"))
+	}
+	if lastErr != nil {
+		// The PATCH could have taken effect even if its response failed.
+		meta, err := c.filmJSON(slug)
+		if err != nil {
+			return err
+		}
+		current = meta.InWatchlist
+	}
+	if current == nil {
+		return c.wrapDebug(errors.New("current watchlist membership is unknown"))
+	}
+	if *current == inWatchlist {
+		return nil
+	}
+
 	values := url.Values{}
 	if req.JSONResponse {
 		values.Set("json", "true")
 	}
 	values.Set("__csrf", csrf)
+	values.Set("inWatchlist", strconv.FormatBool(inWatchlist))
 	if filmID != "" {
 		values.Set("filmId", filmID)
 		values.Set("filmID", filmID)
 	}
 
-	if slug != "" {
-		status, err := c.postWatchlist(fmt.Sprintf("%s/film/%s/watchlist/", BaseURL, slug), values, req.Referer)
-		if err == nil {
-			return nil
-		}
-		lastErr = c.wrapDebug(err)
-		if status != http.StatusNotFound && status != http.StatusMethodNotAllowed {
-			return c.wrapDebug(err)
-		}
+	status, err := c.postWatchlist(fmt.Sprintf("%s/film/%s/watchlist/", BaseURL, slug), values, req.Referer)
+	if err != nil && filmID != "" && (status == http.StatusNotFound || status == http.StatusMethodNotAllowed) {
+		_, err = c.postWatchlist(fmt.Sprintf("%s/ajax/film/%s/watchlist/", BaseURL, filmID), values, req.Referer)
 	}
-	if filmID != "" {
-		_, err := c.postWatchlist(fmt.Sprintf("%s/ajax/film/%s/watchlist/", BaseURL, filmID), values, req.Referer)
-		if err == nil {
-			return nil
-		}
-		lastErr = c.wrapDebug(err)
+	if err != nil {
+		return err
 	}
-	if lastErr != nil {
-		return lastErr
+
+	meta, err := c.filmJSON(slug)
+	if err != nil {
+		return err
 	}
-	return c.wrapDebug(errors.New("unable to update watchlist"))
+	if meta.InWatchlist == nil || *meta.InWatchlist != inWatchlist {
+		return c.wrapDebug(errors.New("Letterboxd did not confirm the requested watchlist membership"))
+	}
+	return nil
 }
 
 func (c *Client) patchWatchlist(reqURL, csrf, referer string, inWatchlist bool) error {
@@ -190,7 +217,9 @@ func (c *Client) postWatchlist(reqURL string, values url.Values, referer string)
 		}
 		resp.Body.Close()
 		isChallenge := isCloudflareChallenge(resp.StatusCode, snippet)
-		if attempt < maxAttempts && (isChallenge || shouldRetryStatus(resp.StatusCode)) {
+		// Only replay a toggle when the request was explicitly denied. A server
+		// error can arrive after the change was applied.
+		if attempt < maxAttempts && (resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests) {
 			if !useFallback {
 				useFallback = true
 				continue

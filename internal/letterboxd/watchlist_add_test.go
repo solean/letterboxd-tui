@@ -1,6 +1,7 @@
 package letterboxd
 
 import (
+	"fmt"
 	"net/http"
 	"net/url"
 	"testing"
@@ -39,14 +40,16 @@ func TestSetWatchlistPatchSuccess(t *testing.T) {
 
 func TestSetWatchlistFallbackToFilmID(t *testing.T) {
 	var seen []string
+	inWatchlist := false
 	client := newTestClient(func(req *http.Request) (*http.Response, error) {
 		seen = append(seen, req.Method+" "+req.URL.Path)
 		switch req.URL.Path {
 		case "/film/inception/json":
-			return newHTTPResponse(http.StatusOK, `{"lid":""}`, nil), nil
+			return newHTTPResponse(http.StatusOK, fmt.Sprintf(`{"inWatchlist":%t}`, inWatchlist), nil), nil
 		case "/film/inception/watchlist/":
 			return newHTTPResponse(http.StatusNotFound, "no", nil), nil
 		case "/ajax/film/123/watchlist/":
+			inWatchlist = true
 			return newHTTPResponse(http.StatusOK, "ok", nil), nil
 		default:
 			return newHTTPResponse(http.StatusNotFound, "no", nil), nil

@@ -87,15 +87,18 @@ func (m Model) helpMap() helpKeyMap {
 		short = append(short, keys.JumpTop, keys.JumpBottom, keys.Open, back, helpToggle, keys.QuitAll)
 		return newHelpKeyMap(short)
 	case m.activeTab == tabFilm:
-		watchHint := keys.WatchlistAdd
-		if inWatchlist, ok := m.watchlistState(); ok && inWatchlist {
-			watchHint = keys.WatchlistRemove
-		}
 		back := tabHelp("back")
 		modalBack := backHelp("esc/q", "esc", "q")
 		short := []key.Binding{navScroll, page, keys.JumpTop, keys.JumpBottom}
 		if m.hasCookie() {
-			short = append(short, keys.Log, watchHint)
+			short = append(short, keys.Log)
+			inWatchlist, known := m.watchlistState()
+			if !known || !inWatchlist {
+				short = append(short, keys.WatchlistAdd)
+			}
+			if !known || inWatchlist {
+				short = append(short, keys.WatchlistRemove)
+			}
 		}
 		short = append(short, keys.Open, back, modalBack, helpToggle, keys.QuitAll)
 		return newHelpKeyMap(short)
