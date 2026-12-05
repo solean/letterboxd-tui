@@ -851,7 +851,7 @@ func (m Model) updateCookieModal(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.cookiePending = value
 			m.cookieSaving = true
 			m.cookieStatus = "Saving cookie..."
-			return m, saveCookieCmd(m.username, value)
+			return m, saveCookieCmd(value)
 		}
 	case cookieSavedMsg:
 		m.cookieSaving = false

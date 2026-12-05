@@ -74,22 +74,7 @@ func main() {
 		if result.Cancelled {
 			os.Exit(0)
 		}
-		if state.needUsername {
-			state.username = strings.TrimSpace(result.Username)
-		}
-		if state.needCookie {
-			if strings.TrimSpace(result.Cookie) != "" {
-				state.cookie = strings.TrimSpace(result.Cookie)
-			}
-		}
-		if state.username != "" {
-			state.config.Username = state.username
-			state.configDirty = true
-		}
-		if strings.TrimSpace(result.Cookie) != "" {
-			state.config.Cookie = result.Cookie
-			state.configDirty = true
-		}
+		state.applyOnboarding(result)
 	}
 	if state.configDirty {
 		if err := config.Save(state.config); err != nil {
@@ -161,6 +146,19 @@ func resolveStartup(userFlag string) (startupState, error) {
 	state.needUsername = strings.TrimSpace(username) == ""
 	state.needCookie = cookieNeedsPrompt(cookie)
 	return state, nil
+}
+
+func (s *startupState) applyOnboarding(result ui.OnboardingResult) {
+	if s.needUsername {
+		s.username = strings.TrimSpace(result.Username)
+		s.config.Username = s.username
+		s.configDirty = true
+	}
+	if cookie := strings.TrimSpace(result.Cookie); s.needCookie && cookie != "" {
+		s.cookie = cookie
+		s.config.Cookie = cookie
+		s.configDirty = true
+	}
 }
 
 func cookieNeedsPrompt(cookie string) bool {
