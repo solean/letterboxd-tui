@@ -485,16 +485,21 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if ev.after == "" {
 			if ev.tab == tabActivity {
 				m.activity = ev.items
+				m.actList.selected = 0
 				m.activityErr = m.logAndSanitize("activity fetch", ev.err)
 				m.activityDone = ev.err == nil && len(ev.items) == 0
 				m.activityLoadingMore = false
 				m.activityMoreErr = nil
 			} else {
 				m.following = ev.items
+				m.followList.selected = 0
 				m.followErr = m.logAndSanitize("following activity fetch", ev.err)
 				m.followDone = ev.err == nil && len(ev.items) == 0
 				m.followLoadingMore = false
 				m.followMoreErr = nil
+			}
+			if m.activeTab == ev.tab {
+				m.viewport.YOffset = 0
 			}
 			m.loading = false
 			return m, m.maybeFillCmd()
