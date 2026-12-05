@@ -2,6 +2,7 @@ package letterboxd
 
 import (
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -14,6 +15,9 @@ import (
 	"github.com/solean/letterboxd-tui/internal/version"
 	"golang.org/x/net/http2"
 )
+
+// ErrBrowserVerification indicates that Letterboxd requested interactive verification.
+var ErrBrowserVerification = errors.New("Cloudflare challenge detected")
 
 type Client struct {
 	HTTP   *http.Client
@@ -202,21 +206,15 @@ func (c *Client) fetchDocumentStatus(url string, headers map[string]string) (*go
 			}
 			return nil, 0, c.wrapDebug(err)
 		}
-		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+		if resp.StatusCode >= 200 && resp.StatusCode < 300 && !hasChallengeHeader(resp) {
 			doc, err := goquery.NewDocumentFromReader(resp.Body)
 			resp.Body.Close()
 			return doc, resp.StatusCode, c.wrapDebug(err)
 		}
 		body := readBodySnippet(resp.Body)
 		resp.Body.Close()
-		isChallenge := isCloudflareChallenge(resp.StatusCode, body)
-		if isChallenge && attempt < maxAttempts {
-			if !useFallback {
-				useFallback = true
-				continue
-			}
-			time.Sleep(cloudflareBackoff(attempt))
-			continue
+		if hasChallengeHeader(resp) || isCloudflareChallenge(resp.StatusCode, body) {
+			return nil, resp.StatusCode, c.cloudflareError(req, resp, body)
 		}
 		if attempt < maxAttempts && shouldRetryStatus(resp.StatusCode) {
 			if !useFallback {
@@ -226,12 +224,13 @@ func (c *Client) fetchDocumentStatus(url string, headers map[string]string) (*go
 			time.Sleep(cloudflareBackoff(attempt))
 			continue
 		}
-		if isChallenge {
-			return nil, resp.StatusCode, c.cloudflareError(req, resp, body)
-		}
 		return nil, resp.StatusCode, c.httpStatusErrorWithBody(req, resp, body)
 	}
 	return nil, 0, c.wrapDebug(fmt.Errorf("unexpected request failure for %s", url))
+}
+
+func hasChallengeHeader(resp *http.Response) bool {
+	return strings.EqualFold(resp.Header.Get("cf-mitigated"), "challenge")
 }
 
 func isCloudflareChallenge(status int, body string) bool {
@@ -348,12 +347,11 @@ func cloneTransport(rt http.RoundTripper) *http.Transport {
 }
 
 func (c *Client) cloudflareError(req *http.Request, resp *http.Response, body string) error {
-	hint := fmt.Sprintf("Cloudflare challenge detected (status %d). Refresh your Letterboxd cookie from a browser (include com.xk72.webparts.csrf and cf_clearance) and try again.", resp.StatusCode)
+	challenge := fmt.Errorf("%w (status %d)", ErrBrowserVerification, resp.StatusCode)
 	if !c.Debug {
-		return fmt.Errorf("%s", hint)
+		return challenge
 	}
-	detail := c.httpStatusErrorWithBody(req, resp, body)
-	return fmt.Errorf("%s\n%w", hint, detail)
+	return fmt.Errorf("%w\n%w", challenge, c.httpStatusErrorWithBody(req, resp, body))
 }
 
 func isHTTP2PrefaceError(err error) bool {

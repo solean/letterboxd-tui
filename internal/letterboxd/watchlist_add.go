@@ -3,12 +3,10 @@ package letterboxd
 import (
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
-	"time"
 )
 
 type WatchlistRequest struct {
@@ -53,11 +51,11 @@ func (c *Client) SetWatchlist(req WatchlistRequest, inWatchlist bool) error {
 		current = meta.InWatchlist
 	}
 	if watchlistID != "" {
-		err := c.patchWatchlist(fmt.Sprintf("%s/api/v0/me/watchlist/%s", BaseURL, watchlistID), csrf, req.Referer, inWatchlist)
+		status, err := c.patchWatchlist(fmt.Sprintf("%s/api/v0/me/watchlist/%s", BaseURL, watchlistID), csrf, req.Referer, inWatchlist)
 		if err == nil {
 			return nil
 		}
-		if errors.Is(err, errUnconfirmedWrite) {
+		if (status != http.StatusNotFound && status != http.StatusMethodNotAllowed) || errors.Is(err, ErrBrowserVerification) {
 			return err
 		}
 		lastErr = c.wrapDebug(err)
@@ -98,7 +96,7 @@ func (c *Client) SetWatchlist(req WatchlistRequest, inWatchlist bool) error {
 	}
 
 	status, err := c.postWatchlist(fmt.Sprintf("%s/film/%s/watchlist/", BaseURL, slug), values, req.Referer)
-	if err != nil && filmID != "" && (status == http.StatusNotFound || status == http.StatusMethodNotAllowed) {
+	if err != nil && !errors.Is(err, ErrBrowserVerification) && filmID != "" && (status == http.StatusNotFound || status == http.StatusMethodNotAllowed) {
 		_, err = c.postWatchlist(fmt.Sprintf("%s/ajax/film/%s/watchlist/", BaseURL, filmID), values, req.Referer)
 	}
 	if err != nil {
@@ -115,125 +113,43 @@ func (c *Client) SetWatchlist(req WatchlistRequest, inWatchlist bool) error {
 	return nil
 }
 
-func (c *Client) patchWatchlist(reqURL, csrf, referer string, inWatchlist bool) error {
-	const maxAttempts = 1
-	useFallback := false
+func (c *Client) patchWatchlist(reqURL, csrf, referer string, inWatchlist bool) (int, error) {
 	payload := fmt.Sprintf(`{"inWatchlist":%t}`, inWatchlist)
-	for attempt := 0; attempt <= maxAttempts; attempt++ {
-		httpReq, err := http.NewRequest(http.MethodPatch, reqURL, strings.NewReader(payload))
-		if err != nil {
-			return c.wrapDebug(err)
-		}
-		applyDefaultHeaders(httpReq)
-		httpReq.Header.Set("Content-Type", "application/json; charset=UTF-8")
-		httpReq.Header.Set("Accept", "*/*")
-		httpReq.Header.Set("Origin", BaseURL)
-		httpReq.Header.Set("X-CSRF-Token", csrf)
-		if strings.TrimSpace(referer) != "" {
-			httpReq.Header.Set("Referer", referer)
-		}
-		if c.Cookie != "" {
-			httpReq.Header.Set("Cookie", c.Cookie)
-		}
-
-		client := c.HTTP
-		if useFallback {
-			client = c.fallbackClient()
-		}
-		resp, err := client.Do(httpReq)
-		if err != nil {
-			return c.wrapDebug(err)
-		}
-		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
-			if err := verifyWriteResponse(resp, http.MethodPatch); err != nil {
-				return c.wrapDebug(fmt.Errorf("watchlist update failed: %w", err))
-			}
-			return nil
-		}
-		snippet := ""
-		if data, _ := io.ReadAll(io.LimitReader(resp.Body, 512)); len(data) > 0 {
-			snippet = strings.TrimSpace(string(data))
-		}
-		resp.Body.Close()
-		isChallenge := isCloudflareChallenge(resp.StatusCode, snippet)
-		if attempt < maxAttempts && (isChallenge || shouldRetryStatus(resp.StatusCode)) {
-			if !useFallback {
-				useFallback = true
-				continue
-			}
-			time.Sleep(cloudflareBackoff(attempt))
-			continue
-		}
-		if isChallenge {
-			return c.cloudflareError(httpReq, resp, snippet)
-		}
-		if snippet != "" {
-			return c.wrapDebug(fmt.Errorf("watchlist update failed: status %d body=%q", resp.StatusCode, snippet))
-		}
-		return c.wrapDebug(fmt.Errorf("watchlist update failed: status %d", resp.StatusCode))
+	httpReq, err := http.NewRequest(http.MethodPatch, reqURL, strings.NewReader(payload))
+	if err != nil {
+		return 0, c.wrapDebug(err)
 	}
-	return c.wrapDebug(errors.New("watchlist update failed: retry attempts exhausted"))
+	applyDefaultHeaders(httpReq)
+	httpReq.Header.Set("Content-Type", "application/json; charset=UTF-8")
+	httpReq.Header.Set("Accept", "*/*")
+	httpReq.Header.Set("Origin", BaseURL)
+	httpReq.Header.Set("X-CSRF-Token", csrf)
+	if strings.TrimSpace(referer) != "" {
+		httpReq.Header.Set("Referer", referer)
+	}
+	if c.Cookie != "" {
+		httpReq.Header.Set("Cookie", c.Cookie)
+	}
+
+	return c.sendWrite(httpReq, "watchlist update failed")
 }
 
 func (c *Client) postWatchlist(reqURL string, values url.Values, referer string) (int, error) {
-	const maxAttempts = 1
-	useFallback := false
-	var lastStatus int
-	for attempt := 0; attempt <= maxAttempts; attempt++ {
-		httpReq, err := http.NewRequest(http.MethodPost, reqURL, strings.NewReader(values.Encode()))
-		if err != nil {
-			return 0, c.wrapDebug(err)
-		}
-		applyDefaultHeaders(httpReq)
-		httpReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		httpReq.Header.Set("Origin", BaseURL)
-		httpReq.Header.Set("Accept", "application/json, text/javascript, */*; q=0.01")
-		httpReq.Header.Set("X-Requested-With", "XMLHttpRequest")
-		if strings.TrimSpace(referer) != "" {
-			httpReq.Header.Set("Referer", referer)
-		}
-		if c.Cookie != "" {
-			httpReq.Header.Set("Cookie", c.Cookie)
-		}
-
-		client := c.HTTP
-		if useFallback {
-			client = c.fallbackClient()
-		}
-		resp, err := client.Do(httpReq)
-		if err != nil {
-			return 0, c.wrapDebug(err)
-		}
-		lastStatus = resp.StatusCode
-		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
-			if err := verifyWriteResponse(resp, http.MethodPost); err != nil {
-				return resp.StatusCode, c.wrapDebug(fmt.Errorf("watchlist update failed: %w", err))
-			}
-			return resp.StatusCode, nil
-		}
-		snippet := ""
-		if data, _ := io.ReadAll(io.LimitReader(resp.Body, 512)); len(data) > 0 {
-			snippet = strings.TrimSpace(string(data))
-		}
-		resp.Body.Close()
-		isChallenge := isCloudflareChallenge(resp.StatusCode, snippet)
-		// Only replay a toggle when the request was explicitly denied. A server
-		// error can arrive after the change was applied.
-		if attempt < maxAttempts && (resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests) {
-			if !useFallback {
-				useFallback = true
-				continue
-			}
-			time.Sleep(cloudflareBackoff(attempt))
-			continue
-		}
-		if isChallenge {
-			return resp.StatusCode, c.cloudflareError(httpReq, resp, snippet)
-		}
-		if snippet != "" {
-			return resp.StatusCode, c.wrapDebug(fmt.Errorf("add to watchlist failed: status %d body=%q", resp.StatusCode, snippet))
-		}
-		return resp.StatusCode, c.wrapDebug(fmt.Errorf("add to watchlist failed: status %d", resp.StatusCode))
+	httpReq, err := http.NewRequest(http.MethodPost, reqURL, strings.NewReader(values.Encode()))
+	if err != nil {
+		return 0, c.wrapDebug(err)
 	}
-	return lastStatus, c.wrapDebug(errors.New("add to watchlist failed: retry attempts exhausted"))
+	applyDefaultHeaders(httpReq)
+	httpReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	httpReq.Header.Set("Origin", BaseURL)
+	httpReq.Header.Set("Accept", "application/json, text/javascript, */*; q=0.01")
+	httpReq.Header.Set("X-Requested-With", "XMLHttpRequest")
+	if strings.TrimSpace(referer) != "" {
+		httpReq.Header.Set("Referer", referer)
+	}
+	if c.Cookie != "" {
+		httpReq.Header.Set("Cookie", c.Cookie)
+	}
+
+	return c.sendWrite(httpReq, "watchlist update failed")
 }

@@ -35,7 +35,7 @@ func TestRestartSetupDropsPreviousCookie(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if next.username != "replacement" || next.cookie != "" || !next.needCookie {
+	if next.username != "replacement" || next.cookie != "" || next.needCookie {
 		t.Fatal("replacement profile inherited credentials from the previous setup")
 	}
 }

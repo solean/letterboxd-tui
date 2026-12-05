@@ -64,7 +64,7 @@ func TestSetWatchlistFallbackToFilmID(t *testing.T) {
 	}
 }
 
-func TestPatchWatchlistRetriesForbidden(t *testing.T) {
+func TestPatchWatchlistReturnsForbidden(t *testing.T) {
 	calls := 0
 	client := newTestClient(func(req *http.Request) (*http.Response, error) {
 		calls++
@@ -73,12 +73,12 @@ func TestPatchWatchlistRetriesForbidden(t *testing.T) {
 		}
 		return newHTTPResponse(http.StatusOK, "ok", nil), nil
 	})
-	err := client.patchWatchlist(BaseURL+"/api/v0/me/watchlist/lid123", "csrf123", "", true)
-	if err != nil {
-		t.Fatalf("expected retry success, got %v", err)
+	_, err := client.patchWatchlist(BaseURL+"/api/v0/me/watchlist/lid123", "csrf123", "", true)
+	if err == nil {
+		t.Fatal("expected forbidden response")
 	}
-	if calls != 2 {
-		t.Fatalf("expected 2 attempts, got %d", calls)
+	if calls != 1 {
+		t.Fatalf("expected 1 attempt, got %d", calls)
 	}
 }
 
@@ -86,7 +86,7 @@ func TestPatchWatchlistError(t *testing.T) {
 	client := newTestClient(func(req *http.Request) (*http.Response, error) {
 		return newHTTPResponse(http.StatusBadRequest, "nope", nil), nil
 	})
-	err := client.patchWatchlist(BaseURL+"/api/v0/me/watchlist/lid123", "csrf123", "", true)
+	_, err := client.patchWatchlist(BaseURL+"/api/v0/me/watchlist/lid123", "csrf123", "", true)
 	if err == nil {
 		t.Fatalf("expected error")
 	}

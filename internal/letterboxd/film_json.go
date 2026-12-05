@@ -35,7 +35,7 @@ func (c *Client) filmJSON(slug string) (filmJSONResponse, error) {
 		return filmJSONResponse{}, c.wrapDebug(err)
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 || hasChallengeHeader(resp) {
 		return filmJSONResponse{}, c.httpStatusError(req, resp)
 	}
 	var payload filmJSONResponse

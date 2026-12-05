@@ -12,6 +12,23 @@ import (
 
 var errUnconfirmedWrite = errors.New("Letterboxd did not confirm the change")
 
+// sendWrite sends one mutation. A missing acknowledgement can mean the server
+// applied the change even though the client received an error.
+func (c *Client) sendWrite(req *http.Request, action string) (int, error) {
+	resp, err := c.HTTP.Do(req)
+	if err != nil {
+		return 0, c.wrapDebug(err)
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 || hasChallengeHeader(resp) {
+		defer resp.Body.Close()
+		return resp.StatusCode, fmt.Errorf("%s: %w", action, c.httpStatusError(req, resp))
+	}
+	if err := verifyWriteResponse(resp, req.Method); err != nil {
+		return resp.StatusCode, c.wrapDebug(fmt.Errorf("%s: %w", action, err))
+	}
+	return resp.StatusCode, nil
+}
+
 func verifyWriteResponse(resp *http.Response, method string) error {
 	defer resp.Body.Close()
 	if method == http.MethodPatch && resp.StatusCode == http.StatusNoContent {
