@@ -68,6 +68,9 @@ func (m Model) helpMap() helpKeyMap {
 	switch {
 	case m.logModal:
 		tabFields := tabHelp("next/prev field")
+		if m.logForm.editingText() {
+			return newHelpKeyMap([]key.Binding{tabFields, backHelp("esc", "esc"), keys.QuitAll})
+		}
 		enter := helpBinding(keys.Select, "enter", "toggle/submit")
 		toggle := keys.Toggle
 		submit := keys.Submit
@@ -101,7 +104,7 @@ func (m Model) helpMap() helpKeyMap {
 		if m.searchFocusInput {
 			enter := helpBinding(keys.Select, "enter", "search")
 			escape := helpBinding(keys.Cancel, "esc", "results")
-			return newHelpKeyMap([]key.Binding{enter, escape, switchTabs, helpToggle, keys.Quit, keys.QuitAll})
+			return newHelpKeyMap([]key.Binding{enter, escape, switchTabs, keys.QuitAll})
 		}
 		enter := helpBinding(keys.Select, "enter", "view")
 		search := helpBinding(keys.SearchTab, "/", "edit query")
