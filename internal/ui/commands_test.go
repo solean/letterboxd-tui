@@ -82,13 +82,13 @@ func TestFetchCommands(t *testing.T) {
 	if msg := fetchActivityCmd(client, "jane", tabFollowing, "")(); msg.(activityMsg).err != nil {
 		t.Fatalf("unexpected following error")
 	}
-	if msg := fetchSearchCmd(client, "inception")(); msg.(searchMsg).err != nil {
+	if msg := fetchSearchCmd(client, 1, "inception")(); msg.(searchMsg).err != nil {
 		t.Fatalf("unexpected search error")
 	}
-	if msg := fetchFilmCmd(client, letterboxd.BaseURL+"/film/inception/", "")(); msg.(filmMsg).err != nil {
+	if msg := fetchFilmCmd(client, 1, letterboxd.BaseURL+"/film/inception/", "")(); msg.(filmMsg).err != nil {
 		t.Fatalf("unexpected film error")
 	}
-	if msg := fetchReviewsCmd(client, "inception", "jane", "popular", 1)(); msg.(reviewsMsg).err != nil {
+	if msg := fetchReviewsCmd(client, 1, "inception", "jane", "popular", 1)(); msg.(reviewsMsg).err != nil {
 		t.Fatalf("unexpected reviews error")
 	}
 }
@@ -97,7 +97,7 @@ func TestFetchReviewsUnknownKind(t *testing.T) {
 	client := newStubClient(func(req *http.Request) (*http.Response, error) {
 		return newHTTPResponse(http.StatusOK, ""), nil
 	})
-	msg := fetchReviewsCmd(client, "slug", "jane", "nope", 1)().(reviewsMsg)
+	msg := fetchReviewsCmd(client, 1, "slug", "jane", "nope", 1)().(reviewsMsg)
 	if msg.err == nil {
 		t.Fatalf("expected error for unknown kind")
 	}
@@ -127,7 +127,7 @@ func TestSetWatchlistCmd(t *testing.T) {
 		return newHTTPResponse(http.StatusOK, "ok"), nil
 	})
 	req := letterboxd.WatchlistRequest{WatchlistID: "lid123"}
-	if msg := setWatchlistCmd(client, req, true)(); msg.(watchlistResultMsg).err != nil {
+	if msg := setWatchlistCmd(client, 1, req, true)(); msg.(watchlistResultMsg).err != nil {
 		t.Fatalf("unexpected watchlist error")
 	}
 }

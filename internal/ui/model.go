@@ -50,6 +50,9 @@ type Model struct {
 	following                []letterboxd.ActivityItem
 	searchResults            []letterboxd.SearchResult
 	film                     letterboxd.Film
+	filmRequestID            uint64
+	searchRequestID          uint64
+	watchlistRequestID       uint64
 	modalProfile             letterboxd.Profile
 	popReviews               []letterboxd.Review
 	friendReviews            []letterboxd.Review
@@ -303,6 +306,10 @@ func (m *Model) resetTabPosition() {
 	if m.activeTab == m.lastTab {
 		m.resizeViewport()
 		return
+	}
+	if m.lastTab == tabSearch && m.searchLoading {
+		m.searchRequestID++
+		m.searchLoading = false
 	}
 	m.viewport.YOffset = 0
 	m.searchInput.Blur()
@@ -827,7 +834,7 @@ func (m *Model) maybeLoadMoreReviewsCmd() tea.Cmd {
 		}
 		m.popReviewsLoadingMore = true
 		m.refreshModalViewport()
-		return fetchReviewsCmd(m.client, m.film.Slug, m.username, "popular", page)
+		return fetchReviewsCmd(m.client, m.filmRequestID, m.film.Slug, m.username, "popular", page)
 	case "friends":
 		if m.friendReviewsLoadingMore || m.friendReviewsDone || m.friendReviewsMoreErr != nil {
 			return nil
@@ -841,7 +848,7 @@ func (m *Model) maybeLoadMoreReviewsCmd() tea.Cmd {
 		}
 		m.friendReviewsLoadingMore = true
 		m.refreshModalViewport()
-		return fetchReviewsCmd(m.client, m.film.Slug, m.username, "friends", page)
+		return fetchReviewsCmd(m.client, m.filmRequestID, m.film.Slug, m.username, "friends", page)
 	}
 	return nil
 }
@@ -889,6 +896,7 @@ func (m Model) openSelectedModalFilm() Model {
 	if filmURL == "" {
 		return m
 	}
+	m.filmRequestID++
 	m.film = letterboxd.Film{URL: filmURL}
 	m.filmErr = nil
 	m.popReviews = nil
@@ -959,6 +967,7 @@ func (m Model) openSelectedFilm() Model {
 	if filmURL == "" {
 		return m
 	}
+	m.filmRequestID++
 	m.film = letterboxd.Film{URL: filmURL}
 	m.filmErr = nil
 	m.popReviews = nil
