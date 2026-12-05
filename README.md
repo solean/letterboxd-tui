@@ -123,7 +123,7 @@ Examples:
 
 ## Browser verification and optional account access
 
-When Letterboxd requests browser verification, you can continue browsing the TUI or open the affected page in your browser with `Alt+O`. The browser uses its own session. Press `Alt+R` to retry a blocked read or `Alt+D` to dismiss the notice. If a diary or watchlist change was interrupted, check its status on Letterboxd before submitting it again.
+When Letterboxd requests browser verification, you can continue browsing the TUI or open the affected page in your browser with `Ctrl+O`. The browser uses its own session. Press `Ctrl+R` to retry a blocked read or `Ctrl+X` to dismiss the notice. If a diary or watchlist change was interrupted, check its status on Letterboxd before submitting it again.
 
 To enable account actions with an existing session cookie, press `C` on the Profile tab. Enter a replacement and press Enter to save, or Esc to cancel. The field opens empty. Keep the cookie private because it grants access to your account.
 
