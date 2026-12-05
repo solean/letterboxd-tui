@@ -15,7 +15,7 @@ func followingActivityURL(username, cookie, after string) string {
 	csrf := cookieValue(cookie, "com.xk72.webparts.csrf")
 	query := "diaryEntries=true&reviews=true&lists=true&stories=true&reviewComments=true&listComments=true&storyComments=true&watchlistAdditions=true&reviewLikes=true&listLikes=true&storyLikes=true&follows=true&yourActivity=true&incomingActivity=true"
 	if csrf != "" {
-		query = query + "&__csrf=" + csrf
+		query = query + "&__csrf=" + url.QueryEscape(csrf)
 	}
 	base := fmt.Sprintf("%s/ajax/activity-pagination/%s/following/?%s", BaseURL, username, query)
 	return withAfterParam(base, after)
