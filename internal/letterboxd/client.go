@@ -7,6 +7,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/PuerkitoBio/goquery"
@@ -19,6 +20,7 @@ type Client struct {
 	Cookie string
 	Debug  bool
 
+	retryMu        sync.Mutex
 	fallbackHTTP   *http.Client
 	forceHTTP2HTTP *http.Client
 }
@@ -33,6 +35,13 @@ func NewClient(httpClient *http.Client, cookie string) *Client {
 		HTTP:   httpClient,
 		Cookie: strings.TrimSpace(cookie),
 	}
+}
+
+// WithCookie lets outstanding commands finish with their original credentials.
+func (c *Client) WithCookie(cookie string) *Client {
+	updated := NewClient(c.HTTP, cookie)
+	updated.Debug = c.Debug
+	return updated
 }
 
 func (c *Client) Profile(username string) (Profile, error) {
@@ -265,6 +274,8 @@ func resolvedUserAgent() string {
 }
 
 func (c *Client) fallbackClient() *http.Client {
+	c.retryMu.Lock()
+	defer c.retryMu.Unlock()
 	if c.fallbackHTTP != nil {
 		return c.fallbackHTTP
 	}
@@ -294,6 +305,8 @@ func (c *Client) fallbackClient() *http.Client {
 }
 
 func (c *Client) forceHTTP2Client() *http.Client {
+	c.retryMu.Lock()
+	defer c.retryMu.Unlock()
 	if c.forceHTTP2HTTP != nil {
 		return c.forceHTTP2HTTP
 	}

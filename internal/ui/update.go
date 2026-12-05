@@ -847,7 +847,7 @@ func (m Model) updateCookieModal(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		if m.client != nil {
-			m.client.Cookie = m.cookiePending
+			m.client = m.client.WithCookie(m.cookiePending)
 		}
 		m.cookiePending = ""
 		m.cookieModal = false
