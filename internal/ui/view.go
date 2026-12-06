@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/solean/letterboxd-tui/internal/letterboxd"
 )
@@ -311,7 +312,7 @@ func renderFilm(m Model, theme themeStyles) string {
 		return theme.dim.Render("No film details found.")
 	}
 	var rows []string
-	wrapWidth := max(40, modalContentWidth(m.width, m.height)-2)
+	wrapWidth := max(1, modalContentWidth(m.width, m.height)-2)
 	title := m.film.Title
 	if m.film.Year != "" {
 		title = fmt.Sprintf("%s (%s)", title, m.film.Year)
@@ -378,9 +379,7 @@ func renderFilmModal(base string, m Model, theme themeStyles) string {
 	if m.modalVP.View() == "" && renderFilm(m, theme) == "" {
 		return base
 	}
-	width, height := modalDimensions(m.width, m.height)
-	innerWidth := width - 4
-	innerHeight := height - 2
+	innerWidth, innerHeight := modalDimensions(m.width, m.height)
 	legend := renderHelp(m, theme, innerWidth)
 	legendHeight := lipgloss.Height(legend)
 	bodyHeight := max(1, innerHeight-legendHeight-1)
@@ -394,32 +393,15 @@ func renderFilmModal(base string, m Model, theme themeStyles) string {
 		body = vp.View()
 	}
 	content := lipgloss.JoinVertical(lipgloss.Left, body, "", legend)
-	panel := lipgloss.NewStyle().
-		Width(width).
-		Height(height).
-		Padding(1, 2).
-		Border(lipgloss.RoundedBorder()).
-		BorderForeground(lipgloss.Color("#3A4A55")).
-		Background(lipgloss.Color("#14181C")).
-		Foreground(lipgloss.Color("#E6F0F2"))
-	panelContent := lipgloss.Place(innerWidth, innerHeight, lipgloss.Left, lipgloss.Top, content)
-	modal := panel.Render(panelContent)
-
-	dim := lipgloss.NewStyle().
-		Background(lipgloss.Color("#0E1114")).
-		Foreground(lipgloss.Color("#5E6A72")).
-		Render(base)
-	return dim + "\n" + lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, modal, lipgloss.WithWhitespaceChars(" "), lipgloss.WithWhitespaceBackground(lipgloss.Color("#0E1114")))
+	return renderModalFrame(base, m, content, innerWidth, innerHeight)
 }
 
 func renderProfileModal(base string, m Model, theme themeStyles) string {
-	width, height := modalDimensions(m.width, m.height)
-	innerWidth := width - 4
+	innerWidth, innerHeight := modalDimensions(m.width, m.height)
 	selected := m.modalProfileSelectedIndex()
 	if m.modalVP.View() == "" && renderProfileContent(m.modalProfile, m.modalProfileErr, m.modalLoading, m.modalUser, nil, selected, innerWidth, theme) == "" {
 		return base
 	}
-	innerHeight := height - 2
 	legend := renderHelp(m, theme, innerWidth)
 	legendHeight := lipgloss.Height(legend)
 	bodyHeight := max(1, innerHeight-legendHeight-1)
@@ -433,92 +415,47 @@ func renderProfileModal(base string, m Model, theme themeStyles) string {
 		body = vp.View()
 	}
 	content := lipgloss.JoinVertical(lipgloss.Left, body, "", legend)
-	panel := lipgloss.NewStyle().
-		Width(width).
-		Height(height).
-		Border(lipgloss.RoundedBorder()).
-		BorderForeground(lipgloss.Color("#3A4A55")).
-		Background(lipgloss.Color("#14181C")).
-		Foreground(lipgloss.Color("#E6F0F2")).
-		Padding(1, 2)
-	panelContent := lipgloss.Place(innerWidth, innerHeight, lipgloss.Left, lipgloss.Top, content)
-	modal := panel.Render(panelContent)
-
-	dim := lipgloss.NewStyle().
-		Background(lipgloss.Color("#0E1114")).
-		Foreground(lipgloss.Color("#5E6A72")).
-		Render(base)
-	return dim + "\n" + lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, modal, lipgloss.WithWhitespaceChars(" "), lipgloss.WithWhitespaceBackground(lipgloss.Color("#0E1114")))
+	return renderModalFrame(base, m, content, innerWidth, innerHeight)
 }
 
 func renderLogModal(base string, m Model, theme themeStyles) string {
 	form := renderLogForm(m, theme)
-	width, height := modalDimensions(m.width, m.height)
-	innerWidth := width - 4
-	innerHeight := height - 2
+	innerWidth, innerHeight := modalDimensions(m.width, m.height)
 	legend := renderHelp(m, theme, innerWidth)
 	bodyHeight := max(0, innerHeight-lipgloss.Height(legend)-1)
 	bodyHeight = max(1, bodyHeight)
 	body := lipgloss.Place(innerWidth, bodyHeight, lipgloss.Left, lipgloss.Top, form)
 	content := lipgloss.JoinVertical(lipgloss.Left, body, "", legend)
 
-	panel := lipgloss.NewStyle().
-		Width(width).
-		Height(height).
-		Padding(1, 2).
-		Border(lipgloss.RoundedBorder()).
-		BorderForeground(lipgloss.Color("#3A4A55")).
-		Background(lipgloss.Color("#14181C")).
-		Foreground(lipgloss.Color("#E6F0F2"))
-	panelContent := lipgloss.Place(innerWidth, innerHeight, lipgloss.Left, lipgloss.Top, content)
-	modal := panel.Render(panelContent)
-
-	dim := lipgloss.NewStyle().
-		Background(lipgloss.Color("#0E1114")).
-		Foreground(lipgloss.Color("#5E6A72")).
-		Render(base)
-	return dim + "\n" + lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, modal, lipgloss.WithWhitespaceChars(" "), lipgloss.WithWhitespaceBackground(lipgloss.Color("#0E1114")))
+	return renderModalFrame(base, m, content, innerWidth, innerHeight)
 }
 
 func renderCookieModal(base string, m Model, theme themeStyles) string {
 	width, height := modalDimensions(m.width, m.height)
-	innerWidth := width - 4
-	innerHeight := height - 2
-	wrapWidth := max(40, innerWidth-2)
-
-	var rows []string
-	rows = append(rows, theme.header.Render("Update Letterboxd cookie"))
-	rows = append(rows, theme.subtle.Render(wrapText("Cloudflare challenge detected. Paste a fresh Cookie header from your browser.", wrapWidth)))
-	rows = append(rows, theme.subtle.Render(wrapText("Required: com.xk72.webparts.csrf=… and cf_clearance=…", wrapWidth)))
-	if status := renderCookieStatus(m, theme, wrapWidth); status != "" {
-		rows = append(rows, "", status)
-	}
-	input := m.cookieInput.View()
-	if m.cookieInput.Focused() {
-		input = theme.itemSel.Render(input)
+	width = min(width, 60)
+	input := m.cookieInput
+	input.Width = max(1, width-lipgloss.Width(input.Prompt)-3)
+	input.SetCursor(input.Position()) // Recompute the visible text after a resize.
+	field := input.View()
+	if input.Focused() {
+		field = paintSurface(theme.itemSel.Render(field), "#E6F0F2", "#1F2A33")
 	} else {
-		input = theme.item.Render(input)
+		field = theme.item.Render(field)
 	}
-	rows = append(rows, "", theme.subtle.Render("Cookie"), input)
-	rows = append(rows, "", theme.subtle.Render("Enter to save · Esc to cancel"))
 
-	body := lipgloss.JoinVertical(lipgloss.Left, rows...)
-	panel := lipgloss.NewStyle().
-		Width(width).
-		Height(height).
-		Padding(1, 2).
-		Border(lipgloss.RoundedBorder()).
-		BorderForeground(lipgloss.Color("#3A4A55")).
-		Background(lipgloss.Color("#14181C")).
-		Foreground(lipgloss.Color("#E6F0F2"))
-	panelContent := lipgloss.Place(innerWidth, innerHeight, lipgloss.Left, lipgloss.Top, body)
-	modal := panel.Render(panelContent)
-
-	dim := lipgloss.NewStyle().
-		Background(lipgloss.Color("#0E1114")).
-		Foreground(lipgloss.Color("#5E6A72")).
-		Render(base)
-	return dim + "\n" + lipgloss.Place(m.width, m.height, lipgloss.Center, lipgloss.Center, modal, lipgloss.WithWhitespaceChars(" "), lipgloss.WithWhitespaceBackground(lipgloss.Color("#0E1114")))
+	actions := ansi.Wrap("Enter save · Esc cancel", width, "")
+	bottom := strings.Join([]string{field, actions}, "\n")
+	header := theme.header.Render("Update Letterboxd cookie")
+	hint := theme.subtle.Render("Paste a replacement cookie for this account.")
+	if status := renderCookieStatus(m, theme, width); status != "" {
+		hint = status
+	}
+	top := ansi.Wrap(header+"\n"+hint, width, "")
+	topRows := strings.Split(top, "\n")
+	available := max(0, height-lipgloss.Height(bottom))
+	rows := append(topRows[:min(available, len(topRows))], bottom)
+	content := strings.Join(rows, "\n")
+	return renderModalFrame(base, m, content, width, min(height, lipgloss.Height(content)))
 }
 
 func renderLogForm(m Model, theme themeStyles) string {
