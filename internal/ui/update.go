@@ -45,11 +45,25 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.activeTab != tabFilm || rm.requestID != m.filmRequestID {
 			return m, nil
 		}
+		slot := verifyPopular
+		if rm.kind == "friends" {
+			slot = verifyFriends
+		}
+		if (rm.kind == "popular" || rm.kind == "friends") && m.verificationResult(slot, rm.err, m.film.URL, func(m *Model) tea.Cmd {
+			return fetchReviewsCmd(m.client, rm.requestID, m.film.Slug, m.username, rm.kind, rm.page)
+		}) {
+			if rm.kind == "friends" {
+				m.friendReviewsLoadingMore = false
+			} else {
+				m.popReviewsLoadingMore = false
+			}
+			return m, nil
+		}
 		switch rm.kind {
 		case "popular":
 			if rm.page <= 1 {
 				m.popReviews = rm.reviews
-				m.popReviewsErr = m.logAndSanitize("reviews popular", rm.err)
+				m.popReviewsErr = logRequestError("reviews popular", rm.err)
 				m.popReviewsPage = max(1, rm.page)
 				m.popReviewsDone = rm.err == nil && len(rm.reviews) == 0
 				m.popReviewsLoadingMore = false
@@ -57,7 +71,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			} else {
 				m.popReviewsLoadingMore = false
 				if rm.err != nil {
-					m.popReviewsMoreErr = m.logAndSanitize("reviews popular more", rm.err)
+					m.popReviewsMoreErr = logRequestError("reviews popular more", rm.err)
 					m.refreshModalViewport()
 					return m, nil
 				}
@@ -73,7 +87,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "friends":
 			if rm.page <= 1 {
 				m.friendReviews = rm.reviews
-				m.friendReviewsErr = m.logAndSanitize("reviews friends", rm.err)
+				m.friendReviewsErr = logRequestError("reviews friends", rm.err)
 				m.friendReviewsPage = max(1, rm.page)
 				m.friendReviewsDone = rm.err == nil && len(rm.reviews) == 0
 				m.friendReviewsLoadingMore = false
@@ -81,7 +95,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			} else {
 				m.friendReviewsLoadingMore = false
 				if rm.err != nil {
-					m.friendReviewsMoreErr = m.logAndSanitize("reviews friends more", rm.err)
+					m.friendReviewsMoreErr = logRequestError("reviews friends more", rm.err)
 					m.refreshModalViewport()
 					return m, nil
 				}
@@ -102,6 +116,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 
 	switch ev := msg.(type) {
+	case verificationOpenMsg:
+		ev.notice.openFailed = ev.err != nil
+		if ev.err != nil {
+			logging.LogError("open browser", ev.err)
+		}
+		m.resizeViewport()
+		m.refreshModalViewport()
+		return m, nil
 	case cookieSavedMsg:
 		return m.updateCookieModal(ev)
 	case logResultMsg:
@@ -112,6 +134,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.cookieModal {
 			return m.updateCookieModal(ev)
 		}
+		if cmd, handled := m.verificationKey(ev); handled {
+			return m, cmd
+		}
 		if m.logModal {
 			return m.updateLogModal(ev)
 		}
@@ -119,6 +144,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, cmd
 		}
 		switch {
+		case key.Matches(ev, m.keys.AccountCookie) && m.activeTab == tabProfile && !m.profileModal:
+			m.promptCookieUpdate("")
+			return m, nil
 		case key.Matches(ev, m.keys.QuitAll):
 			return m, tea.Quit
 		case key.Matches(ev, m.keys.Help):
@@ -392,16 +420,36 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 	case profileMsg:
+		user, slot := m.profileUser, tabProfile
+		if ev.modal {
+			user, slot = m.modalUser, verifyModalProfile
+		}
+		if ev.username != "" && ev.username != user {
+			return m, nil
+		}
+		if m.verificationResult(slot, ev.err, letterboxd.ProfileURL(user), func(m *Model) tea.Cmd {
+			if ev.modal {
+				return fetchProfileModalCmd(m.client, user)
+			}
+			return fetchProfileCmd(m.client, user)
+		}) {
+			if ev.modal {
+				m.modalLoading = false
+			} else {
+				m.loading = false
+			}
+			return m, nil
+		}
 		if ev.modal {
 			m.modalProfile = ev.profile
-			m.modalProfileErr = m.logAndSanitize("profile modal fetch", ev.err)
+			m.modalProfileErr = logRequestError("profile modal fetch", ev.err)
 			m.modalLoading = false
 			m.modalProfileList.selected = 0
 			m.modalVP.YOffset = 0
 			m.refreshModalViewport()
 		} else {
 			m.profile = ev.profile
-			m.profileErr = m.logAndSanitize("profile fetch", ev.err)
+			m.profileErr = logRequestError("profile fetch", ev.err)
 			m.loading = false
 			m.profileList.selected = 0
 		}
@@ -409,9 +457,16 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if ev.sort != m.diarySortParam() {
 			return m, nil
 		}
+		if m.verificationResult(tabDiary, ev.err, letterboxd.ProfileURL(m.username)+"diary/", func(m *Model) tea.Cmd {
+			return fetchDiaryCmd(m.client, m.username, ev.page, ev.sort)
+		}) {
+			m.loading = false
+			m.diaryLoadingMore = false
+			return m, nil
+		}
 		if ev.page <= 1 {
 			m.diary = ev.items
-			m.diaryErr = m.logAndSanitize("diary fetch", ev.err)
+			m.diaryErr = logRequestError("diary fetch", ev.err)
 			m.diaryPage = max(1, ev.page)
 			m.diaryDone = ev.err == nil && len(ev.items) == 0
 			m.diaryLoadingMore = false
@@ -424,7 +479,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		} else {
 			m.diaryLoadingMore = false
 			if ev.err != nil {
-				m.diaryMoreErr = m.logAndSanitize("diary fetch more", ev.err)
+				m.diaryMoreErr = logRequestError("diary fetch more", ev.err)
 				return m, nil
 			}
 			m.diaryMoreErr = nil
@@ -441,9 +496,16 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if ev.sort != m.watchlistSortParam() {
 			return m, nil
 		}
+		if m.verificationResult(tabWatchlist, ev.err, letterboxd.ProfileURL(m.username)+"watchlist/", func(m *Model) tea.Cmd {
+			return fetchWatchlistCmd(m.client, m.username, ev.page, ev.sort)
+		}) {
+			m.loading = false
+			m.watchLoadingMore = false
+			return m, nil
+		}
 		if ev.page <= 1 {
 			m.watchlist = ev.items
-			m.watchErr = m.logAndSanitize("watchlist fetch", ev.err)
+			m.watchErr = logRequestError("watchlist fetch", ev.err)
 			m.watchlistLoaded = true
 			m.watchPage = max(1, ev.page)
 			m.watchlistComplete = ev.err == nil && len(ev.items) == 0
@@ -458,7 +520,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		} else {
 			m.watchLoadingMore = false
 			if ev.err != nil {
-				m.watchMoreErr = m.logAndSanitize("watchlist fetch more", ev.err)
+				m.watchMoreErr = logRequestError("watchlist fetch more", ev.err)
 				return m, nil
 			}
 			m.watchMoreErr = nil
@@ -476,8 +538,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.activeTab != tabFilm || ev.requestID != m.filmRequestID {
 			return m, nil
 		}
+		if m.verificationResult(tabFilm, ev.err, m.film.URL, func(m *Model) tea.Cmd {
+			return fetchFilmCmd(m.client, ev.requestID, m.film.URL, m.username)
+		}) {
+			m.loading = false
+			return m, nil
+		}
 		m.film = ev.film
-		m.filmErr = m.logAndSanitize("film fetch", ev.err)
+		m.filmErr = logRequestError("film fetch", ev.err)
 		m.loading = false
 		m.refreshModalViewport()
 		if ev.film.Slug != "" {
@@ -491,24 +559,45 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.activeTab != tabSearch || ev.requestID != m.searchRequestID {
 			return m, nil
 		}
+		if m.verificationResult(tabSearch, ev.err, searchBrowserURL(ev.query), func(m *Model) tea.Cmd {
+			return fetchSearchCmd(m.client, ev.requestID, ev.query)
+		}) {
+			m.searchLoading = false
+			return m, nil
+		}
 		m.searchResults = ev.results
-		m.searchErr = m.logAndSanitize("search", ev.err)
+		m.searchErr = logRequestError("search", ev.err)
 		m.searchLoading = false
 		m.searchList.selected = 0
 		m.syncViewportToSelection()
 	case activityMsg:
+		pageURL := letterboxd.ProfileURL(m.username) + "activity/"
+		if ev.tab == tabFollowing {
+			pageURL += "following/"
+		}
+		if m.verificationResult(ev.tab, ev.err, pageURL, func(m *Model) tea.Cmd {
+			return fetchActivityCmd(m.client, m.username, ev.tab, ev.after)
+		}) {
+			m.loading = false
+			if ev.tab == tabFollowing {
+				m.followLoadingMore = false
+			} else {
+				m.activityLoadingMore = false
+			}
+			return m, nil
+		}
 		if ev.after == "" {
 			if ev.tab == tabActivity {
 				m.activity = ev.items
 				m.actList.selected = 0
-				m.activityErr = m.logAndSanitize("activity fetch", ev.err)
+				m.activityErr = logRequestError("activity fetch", ev.err)
 				m.activityDone = ev.err == nil && len(ev.items) == 0
 				m.activityLoadingMore = false
 				m.activityMoreErr = nil
 			} else {
 				m.following = ev.items
 				m.followList.selected = 0
-				m.followErr = m.logAndSanitize("following activity fetch", ev.err)
+				m.followErr = logRequestError("following activity fetch", ev.err)
 				m.followDone = ev.err == nil && len(ev.items) == 0
 				m.followLoadingMore = false
 				m.followMoreErr = nil
@@ -522,7 +611,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if ev.tab == tabActivity {
 			m.activityLoadingMore = false
 			if ev.err != nil {
-				m.activityMoreErr = m.logAndSanitize("activity fetch more", ev.err)
+				m.activityMoreErr = logRequestError("activity fetch more", ev.err)
 				return m, nil
 			}
 			m.activityMoreErr = nil
@@ -534,7 +623,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		} else {
 			m.followLoadingMore = false
 			if ev.err != nil {
-				m.followMoreErr = m.logAndSanitize("following activity fetch more", ev.err)
+				m.followMoreErr = logRequestError("following activity fetch more", ev.err)
 				return m, nil
 			}
 			m.followMoreErr = nil
@@ -546,7 +635,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, m.maybeFillCmd()
 	case errMsg:
-		m.diaryErr = m.logAndSanitize("activity tab", ev.err)
+		m.diaryErr = logRequestError("activity tab", ev.err)
 		m.loading = false
 	case openMsg:
 		if ev.err != nil {
@@ -563,8 +652,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, fetchWatchlistCmd(m.client, m.username, 1, m.watchlistSortParam())
 		}
 		m.watchlistPending = false
+		if m.verificationResult(verifyWatchlistWrite, ev.err, m.film.URL, nil) {
+			m.watchlistStatus = ""
+			return m, nil
+		}
 		if ev.err != nil {
-			err := m.logAndSanitize("watchlist update", ev.err)
+			err := logRequestError("watchlist update", ev.err)
 			m.watchlistStatus = "Error: " + err.Error()
 			return m, nil
 		}
@@ -622,11 +715,11 @@ func (m *Model) refreshModalViewport() {
 	m.modalVP.SetContent(content)
 }
 
-func (m *Model) logAndSanitize(context string, err error) error {
+func logRequestError(context string, err error) error {
 	if err != nil {
 		logging.LogError(context, err)
 	}
-	return m.sanitizeCloudflare(err)
+	return err
 }
 
 func (m *Model) handleSearchKey(msg tea.KeyMsg) (tea.Cmd, bool) {
@@ -822,8 +915,12 @@ func (m Model) updateLogModal(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case logResultMsg:
 		m.logForm.submitting = false
+		if m.verificationResult(verifyDiaryWrite, typed.err, m.film.URL, nil) {
+			m.logForm.status = ""
+			return m, nil
+		}
 		if typed.err != nil {
-			err := m.logAndSanitize("save diary entry", typed.err)
+			err := logRequestError("save diary entry", typed.err)
 			m.logForm.status = "Error: " + err.Error()
 			return m, nil
 		}
@@ -862,6 +959,9 @@ func (m Model) updateCookieModal(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m.cookieSaving {
 				return m, nil
 			}
+			m.cookieInput.Reset()
+			m.cookieInput.Blur()
+			m.cookiePending = ""
 			m.cookieModal = false
 			m.cookieStatus = ""
 			m.refreshModalViewport()
@@ -880,10 +980,6 @@ func (m Model) updateCookieModal(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.cookieStatus = "Error: Cookie missing com.xk72.webparts.csrf."
 				return m, nil
 			}
-			if !cookieHasClearance(value) {
-				m.cookieStatus = "Error: Cookie missing cf_clearance."
-				return m, nil
-			}
 			m.cookiePending = value
 			m.cookieSaving = true
 			m.cookieStatus = "Saving cookie..."
@@ -899,6 +995,8 @@ func (m Model) updateCookieModal(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.client != nil {
 			m.client = m.client.WithCookie(m.cookiePending)
 		}
+		m.cookieInput.Reset()
+		m.cookieInput.Blur()
 		m.cookiePending = ""
 		m.cookieModal = false
 		m.cookieStatus = ""

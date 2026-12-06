@@ -144,7 +144,6 @@ func resolveStartup(userFlag string) (startupState, error) {
 	state.username = username
 	state.cookie = cookie
 	state.needUsername = strings.TrimSpace(username) == ""
-	state.needCookie = cookieNeedsPrompt(cookie)
 	return state, nil
 }
 
@@ -159,14 +158,6 @@ func (s *startupState) applyOnboarding(result ui.OnboardingResult) {
 		s.config.Cookie = cookie
 		s.configDirty = true
 	}
-}
-
-func cookieNeedsPrompt(cookie string) bool {
-	cookie = strings.TrimSpace(cookie)
-	if cookie == "" {
-		return true
-	}
-	return !strings.Contains(cookie, "com.xk72.webparts.csrf=")
 }
 
 func isInteractiveTTY() bool {

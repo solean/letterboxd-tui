@@ -127,7 +127,7 @@ func (m Model) helpMap() helpKeyMap {
 			if len(m.profileStack) > 0 {
 				short = append(short, keys.Back)
 			}
-			short = append(short, keys.JumpTop, keys.JumpBottom, keys.Open, keys.SearchTab, switchTabs, keys.Refresh, helpToggle, keys.Quit, keys.QuitAll)
+			short = append(short, keys.AccountCookie, keys.JumpTop, keys.JumpBottom, keys.Open, keys.SearchTab, switchTabs, keys.Refresh, helpToggle, keys.Quit, keys.QuitAll)
 			return newHelpKeyMap(short)
 		case tabDiary, tabWatchlist, tabActivity, tabFollowing:
 			enter := keys.Select
@@ -152,6 +152,9 @@ func (m Model) helpMap() helpKeyMap {
 }
 
 func renderHelp(m Model, theme themeStyles, width int) string {
+	if n := m.visibleVerification(); n != nil {
+		return theme.subtle.Render(n.legend(width))
+	}
 	helper := m.help
 	helper.Width = width
 

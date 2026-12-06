@@ -62,7 +62,11 @@ func (c *Client) wrapDebug(err error) error {
 }
 
 func (c *Client) httpStatusError(req *http.Request, resp *http.Response) error {
-	return c.httpStatusErrorWithBody(req, resp, readBodySnippet(resp.Body))
+	body := readBodySnippet(resp.Body)
+	if hasChallengeHeader(resp) || isCloudflareChallenge(resp.StatusCode, body) {
+		return c.cloudflareError(req, resp, body)
+	}
+	return c.httpStatusErrorWithBody(req, resp, body)
 }
 
 func (c *Client) httpStatusErrorWithBody(req *http.Request, resp *http.Response, body string) error {

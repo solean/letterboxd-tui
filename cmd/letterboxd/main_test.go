@@ -113,7 +113,7 @@ func TestResolveStartupNeedsOnboarding(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if !state.needUsername || !state.needCookie {
+	if !state.needUsername || state.needCookie {
 		t.Fatalf("expected onboarding requirements; got user=%v cookie=%v", state.needUsername, state.needCookie)
 	}
 }

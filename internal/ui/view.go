@@ -26,8 +26,16 @@ func (m Model) View() string {
 	case tabFilm:
 		body = renderFilm(m, theme)
 	case tabActivity:
+		if m.verification[tabActivity] != nil && len(m.activity) == 0 {
+			body = theme.dim.Render("Activity unavailable.")
+			break
+		}
 		body = renderActivityWithStatus(m.activity, m.activityErr, m.activityMoreErr, m.actList.selected, m.width, m.activityLoadingMore, m.activityDone, theme)
 	case tabFollowing:
+		if m.verification[tabFollowing] != nil && len(m.following) == 0 {
+			body = theme.dim.Render("Activity unavailable.")
+			break
+		}
 		body = renderActivityWithStatus(m.following, m.followErr, m.followMoreErr, m.followList.selected, m.width, m.followLoadingMore, m.followDone, theme)
 	case tabSearch:
 		tabLine = lipgloss.JoinVertical(lipgloss.Left, tabLine, renderSearchHeader(m, theme))
@@ -150,6 +158,9 @@ func renderDiary(m Model, theme themeStyles) string {
 	if m.diaryErr != nil {
 		return theme.dim.Render("Error: " + m.diaryErr.Error())
 	}
+	if m.verification[tabDiary] != nil && len(m.diary) == 0 {
+		return theme.dim.Render("Diary unavailable.")
+	}
 	if m.loading && len(m.diary) == 0 {
 		return theme.dim.Render("Loading diary…")
 	}
@@ -185,6 +196,9 @@ func renderDiary(m Model, theme themeStyles) string {
 func renderWatchlist(m Model, theme themeStyles) string {
 	if m.watchErr != nil {
 		return theme.dim.Render("Error: " + m.watchErr.Error())
+	}
+	if m.verification[tabWatchlist] != nil && len(m.watchlist) == 0 {
+		return theme.dim.Render("Watchlist unavailable.")
 	}
 	if m.loading && len(m.watchlist) == 0 {
 		return theme.dim.Render("Loading watchlist…")

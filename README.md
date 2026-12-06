@@ -121,20 +121,11 @@ Examples:
 - macOS: `~/Library/Application Support/letterboxd-tui/config.json`
 - Linux: `~/.config/letterboxd-tui/config.json`
 
-## Finding your Letterboxd cookie
+## Browser verification and optional account access
 
-Use this if you want write access (watchlist updates, diary logging) or the friends feed.
+When Letterboxd requests browser verification, you can continue browsing the TUI or open the affected page in your browser with `Ctrl+O`. The browser uses its own session. Press `Ctrl+R` to retry a blocked read or `Ctrl+X` to dismiss the notice. If a diary or watchlist change was interrupted, check its status on Letterboxd before submitting it again.
 
-1. Sign in at letterboxd.com in your browser.
-2. Open Developer Tools.
-3. Open the Network tab and refresh the page.
-4. Click any request to letterboxd.com and copy the full `Cookie` request header.
-5. Paste it into the onboarding prompt.
-
-Your cookie must include at least `com.xk72.webparts.csrf=...`.
-If you hit a Cloudflare challenge, you may also need `cf_clearance=...`.
-
-Keep your cookie private. It grants access to your account.
+To enable account actions with an existing session cookie, press `C` on the Profile tab. Enter a replacement and press Enter to save, or Esc to cancel. The field opens empty. Keep the cookie private because it grants access to your account.
 
 ## Usage and key bindings
 
@@ -169,4 +160,3 @@ Environment variables:
 ## Troubleshooting
 
 - The app requires a TTY. If you see "This app requires a TTY; run in a terminal.", open a real terminal and try again.
-- If you see a Cloudflare challenge message, refresh your cookie from a browser and paste it when prompted.

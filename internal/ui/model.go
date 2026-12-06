@@ -109,6 +109,7 @@ type Model struct {
 	logModal                 bool
 	logForm                  logForm
 	logSpinner               spinner.Model
+	verification             [verificationSlots]*verificationNotice
 	cookieModal              bool
 	cookieInput              textinput.Model
 	cookieStatus             string
@@ -136,7 +137,7 @@ func NewModel(username string, client *letterboxd.Client) Model {
 	searchInput.Placeholder = "Search films"
 	searchInput.CharLimit = 80
 	cookieInput := textinput.New()
-	cookieInput.Placeholder = "com.xk72.webparts.csrf=..."
+	cookieInput.Placeholder = "New cookie"
 	cookieInput.CharLimit = 0
 	cookieInput.EchoMode = textinput.EchoPassword
 	cookieInput.EchoCharacter = '*'
@@ -236,27 +237,8 @@ func (m *Model) promptCookieUpdate(hint string) {
 	m.cookieSaving = false
 	m.cookiePending = ""
 	m.cookieStatus = strings.TrimSpace(hint)
-	if m.client != nil {
-		m.cookieInput.SetValue(strings.TrimSpace(m.client.Cookie))
-	} else {
-		m.cookieInput.SetValue("")
-	}
-	m.cookieInput.CursorEnd()
+	m.cookieInput.SetValue("")
 	m.cookieInput.Focus()
-}
-
-func (m *Model) sanitizeCloudflare(err error) error {
-	if err == nil {
-		return nil
-	}
-	hint, ok := cloudflareHint(err)
-	if !ok {
-		return err
-	}
-	if !m.cookieModal {
-		m.promptCookieUpdate(hint)
-	}
-	return errors.New(hint)
 }
 
 func (m *Model) moveSelection(delta int) {
@@ -613,6 +595,7 @@ func (m *Model) resetPagination() {
 }
 
 func (m *Model) resetDiaryList() {
+	m.verification[tabDiary] = nil
 	m.diary = nil
 	m.diaryErr = nil
 	m.diaryPage = 0
@@ -625,6 +608,7 @@ func (m *Model) resetDiaryList() {
 }
 
 func (m *Model) resetWatchlist() {
+	m.verification[tabWatchlist] = nil
 	m.watchlist = nil
 	m.watchErr = nil
 	m.watchPage = 0
@@ -637,6 +621,9 @@ func (m *Model) resetWatchlist() {
 }
 
 func (m *Model) maybeLoadMoreCmd() tea.Cmd {
+	if m.verification[m.activeTab] != nil {
+		return nil
+	}
 	const threshold = 3
 	switch m.activeTab {
 	case tabDiary:
@@ -711,6 +698,9 @@ func (m *Model) maybeLoadMoreCmd() tea.Cmd {
 }
 
 func (m *Model) maybeFillCmd() tea.Cmd {
+	if m.verification[m.activeTab] != nil {
+		return nil
+	}
 	if m.modalOpen() || m.viewport.Height <= 0 {
 		return nil
 	}
@@ -823,6 +813,9 @@ func (m *Model) maybeLoadMoreReviewsCmd() tea.Cmd {
 
 	switch kind {
 	case "popular":
+		if n := m.verification[verifyPopular]; n != nil && n.requestID == m.filmRequestID {
+			return nil
+		}
 		if m.popReviewsLoadingMore || m.popReviewsDone || m.popReviewsMoreErr != nil {
 			return nil
 		}
@@ -837,6 +830,9 @@ func (m *Model) maybeLoadMoreReviewsCmd() tea.Cmd {
 		m.refreshModalViewport()
 		return fetchReviewsCmd(m.client, m.filmRequestID, m.film.Slug, m.username, "popular", page)
 	case "friends":
+		if n := m.verification[verifyFriends]; n != nil && n.requestID == m.filmRequestID {
+			return nil
+		}
 		if m.friendReviewsLoadingMore || m.friendReviewsDone || m.friendReviewsMoreErr != nil {
 			return nil
 		}
@@ -1019,6 +1015,7 @@ func (m Model) startLogModal() Model {
 	form := newLogForm(m.film)
 	form.setSize(m.width)
 	form.focusField(logFieldRating)
+	m.verification[verifyDiaryWrite] = nil
 	m.logForm = form
 	m.logModal = true
 	(&m).resizeViewport()

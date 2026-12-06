@@ -3,12 +3,10 @@ package letterboxd
 import (
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
-	"time"
 )
 
 type DiaryEntryRequest struct {
@@ -69,64 +67,26 @@ func (c *Client) SaveDiaryEntry(req DiaryEntryRequest) error {
 		values.Set("privacyPolicyDraft", "true")
 	}
 
-	const maxAttempts = 1
-	useFallback := false
 	reqURL := fmt.Sprintf("%s/s/save-diary-entry", BaseURL)
 	encoded := values.Encode()
-	for attempt := 0; attempt <= maxAttempts; attempt++ {
-		httpReq, err := http.NewRequest(http.MethodPost, reqURL, strings.NewReader(encoded))
-		if err != nil {
-			return c.wrapDebug(err)
-		}
-		applyDefaultHeaders(httpReq)
-		httpReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		httpReq.Header.Set("Origin", BaseURL)
-		httpReq.Header.Set("Accept", "application/json, text/javascript, */*; q=0.01")
-		httpReq.Header.Set("X-Requested-With", "XMLHttpRequest")
-		if strings.TrimSpace(req.Referer) != "" {
-			httpReq.Header.Set("Referer", req.Referer)
-		}
-		if c.Cookie != "" {
-			httpReq.Header.Set("Cookie", c.Cookie)
-		}
-
-		client := c.HTTP
-		if useFallback {
-			client = c.fallbackClient()
-		}
-		resp, err := client.Do(httpReq)
-		if err != nil {
-			return c.wrapDebug(err)
-		}
-		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
-			if err := verifyWriteResponse(resp, http.MethodPost); err != nil {
-				return c.wrapDebug(fmt.Errorf("save diary entry failed: %w", err))
-			}
-			return nil
-		}
-		snippet := ""
-		if data, _ := io.ReadAll(io.LimitReader(resp.Body, 512)); len(data) > 0 {
-			snippet = strings.TrimSpace(string(data))
-		}
-		resp.Body.Close()
-		isChallenge := isCloudflareChallenge(resp.StatusCode, snippet)
-		if attempt < maxAttempts && (isChallenge || shouldRetryStatus(resp.StatusCode)) {
-			if !useFallback {
-				useFallback = true
-				continue
-			}
-			time.Sleep(cloudflareBackoff(attempt))
-			continue
-		}
-		if isChallenge {
-			return c.cloudflareError(httpReq, resp, snippet)
-		}
-		if snippet != "" {
-			return c.wrapDebug(fmt.Errorf("save diary entry failed: status %d body=%q", resp.StatusCode, snippet))
-		}
-		return c.wrapDebug(fmt.Errorf("save diary entry failed: status %d", resp.StatusCode))
+	httpReq, err := http.NewRequest(http.MethodPost, reqURL, strings.NewReader(encoded))
+	if err != nil {
+		return c.wrapDebug(err)
 	}
-	return c.wrapDebug(errors.New("save diary entry failed: retry attempts exhausted"))
+	applyDefaultHeaders(httpReq)
+	httpReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	httpReq.Header.Set("Origin", BaseURL)
+	httpReq.Header.Set("Accept", "application/json, text/javascript, */*; q=0.01")
+	httpReq.Header.Set("X-Requested-With", "XMLHttpRequest")
+	if strings.TrimSpace(req.Referer) != "" {
+		httpReq.Header.Set("Referer", req.Referer)
+	}
+	if c.Cookie != "" {
+		httpReq.Header.Set("Cookie", c.Cookie)
+	}
+
+	_, err = c.sendWrite(httpReq, "save diary entry failed")
+	return err
 }
 
 func extractJSONError(payload map[string]interface{}) string {

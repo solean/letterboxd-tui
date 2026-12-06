@@ -1,6 +1,7 @@
 package letterboxd
 
 import (
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -44,6 +45,8 @@ func (c *Client) FriendReviews(slug, username string, page int) ([]Review, error
 		}
 		if doc, _, err := c.fetchDocumentAllowStatus(url); err == nil {
 			return parseReviews(doc)
+		} else if errors.Is(err, ErrBrowserVerification) {
+			return nil, err
 		}
 	}
 	url := fmt.Sprintf("%s/csi/film/%s/friend-reviews/", BaseURL, slug)
