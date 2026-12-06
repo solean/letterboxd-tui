@@ -3,6 +3,7 @@ package ui
 import "github.com/charmbracelet/bubbles/key"
 
 type keyMap struct {
+	AccountCookie   key.Binding
 	Quit            key.Binding
 	QuitAll         key.Binding
 	NextTab         key.Binding
@@ -31,6 +32,7 @@ type keyMap struct {
 
 func newKeyMap() keyMap {
 	return keyMap{
+		AccountCookie: key.NewBinding(key.WithKeys("C"), key.WithHelp("C", "account cookie")),
 		Quit: key.NewBinding(
 			key.WithKeys("q"),
 			key.WithHelp("q", "quit"),

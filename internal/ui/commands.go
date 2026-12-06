@@ -37,6 +37,7 @@ type filmMsg struct {
 }
 
 type searchMsg struct {
+	query     string
 	requestID uint64
 	results   []letterboxd.SearchResult
 	err       error
@@ -51,9 +52,10 @@ type reviewsMsg struct {
 }
 
 type profileMsg struct {
-	profile letterboxd.Profile
-	err     error
-	modal   bool
+	username string
+	profile  letterboxd.Profile
+	err      error
+	modal    bool
 }
 
 type activityMsg struct {
@@ -101,14 +103,14 @@ func (m Model) Init() tea.Cmd {
 func fetchProfileCmd(client *letterboxd.Client, username string) tea.Cmd {
 	return func() tea.Msg {
 		profile, err := client.Profile(username)
-		return profileMsg{profile: profile, err: err, modal: false}
+		return profileMsg{username: username, profile: profile, err: err, modal: false}
 	}
 }
 
 func fetchProfileModalCmd(client *letterboxd.Client, username string) tea.Cmd {
 	return func() tea.Msg {
 		profile, err := client.Profile(username)
-		return profileMsg{profile: profile, err: err, modal: true}
+		return profileMsg{username: username, profile: profile, err: err, modal: true}
 	}
 }
 
@@ -136,7 +138,7 @@ func fetchFilmCmd(client *letterboxd.Client, requestID uint64, filmURL, username
 func fetchSearchCmd(client *letterboxd.Client, requestID uint64, query string) tea.Cmd {
 	return func() tea.Msg {
 		results, err := client.SearchFilms(query)
-		return searchMsg{requestID: requestID, results: results, err: err}
+		return searchMsg{query: query, requestID: requestID, results: results, err: err}
 	}
 }
 
@@ -211,11 +213,11 @@ func openBrowserCmd(url string) tea.Cmd {
 		case "darwin":
 			cmd = execCommand("open", url)
 		case "windows":
-			cmd = execCommand("cmd", "/c", "start", url)
+			cmd = execCommand("rundll32", "url.dll,FileProtocolHandler", url)
 		default:
 			cmd = execCommand("xdg-open", url)
 		}
-		if err := cmd.Start(); err != nil {
+		if err := cmd.Run(); err != nil {
 			return openMsg{err: err}
 		}
 		return openMsg{}
