@@ -23,7 +23,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.logForm.setSize(m.width)
 		}
 		m.searchInput.Width = max(10, m.width-4)
-		m.cookieInput.Width = max(20, min(56, m.width-12))
 		m.refreshModalViewport()
 		cmd := m.maybeFillCmd()
 		if m.activeTab == tabFilm {
@@ -606,9 +605,7 @@ func (m *Model) refreshModalViewport() {
 		return
 	}
 	theme := newTheme()
-	width, height := modalDimensions(m.width, m.height)
-	innerWidth := width - 4
-	innerHeight := height - 2
+	innerWidth, innerHeight := modalDimensions(m.width, m.height)
 	legend := renderHelp(*m, theme, innerWidth)
 	bodyHeight := max(1, innerHeight-lipgloss.Height(legend)-1)
 
