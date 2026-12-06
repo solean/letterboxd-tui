@@ -34,6 +34,17 @@ func TestBackgroundChallengeAllowsRetryOfAffectedRead(t *testing.T) {
 	if n := m.visibleVerification(); n == nil || n.url != letterboxd.BaseURL+"/fixture/diary/" || m.maybeLoadMoreCmd() != nil {
 		t.Fatal("expected one notice for the blocked diary read")
 	}
+	for _, text := range []string{"Letterboxd blocked this TUI request", "Ctrl+O use website", "Ctrl+R retry read"} {
+		if legend := m.visibleVerification().legend(120); !strings.Contains(legend, text) {
+			t.Fatalf("notice does not contain %q: %s", text, legend)
+		}
+	}
+	notice := m.visibleVerification()
+	next, cmd = m.Update(verificationOpenMsg{notice: notice})
+	m = next.(Model)
+	if cmd != nil || m.visibleVerification() != notice {
+		t.Fatal("opening the website should leave the blocked request available for retry")
+	}
 	next, retry := m.Update(tea.KeyMsg{Type: tea.KeyCtrlR})
 	if retry == nil {
 		t.Fatal("missing retry for a failed read")
