@@ -134,19 +134,19 @@ func (m *Model) verificationKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 }
 
 func (n verificationNotice) legend(width int) string {
-	label := "Browser verification needed"
+	label := "Letterboxd blocked this TUI request"
 	if n.retry == nil {
-		label = "Browser verification needed · Write unconfirmed"
+		label = "Letterboxd blocked this TUI request · Write unconfirmed"
 	}
 	if n.openFailed {
 		label += " · Couldn’t open browser"
 	}
-	parts := []string{label, "Ctrl+O open in browser"}
+	parts := []string{label, "Ctrl+O use website"}
 	if n.retry != nil {
 		if n.retrying {
 			parts = append(parts, "Retrying…")
 		} else {
-			parts = append(parts, "Ctrl+R retry")
+			parts = append(parts, "Ctrl+R retry read")
 		}
 	}
 	parts = append(parts, "Ctrl+X dismiss")
