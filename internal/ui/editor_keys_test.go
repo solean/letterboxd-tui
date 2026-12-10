@@ -62,23 +62,24 @@ func TestShortcutCharactersInModalEditors(t *testing.T) {
 }
 
 func TestShortcutCharactersInOnboarding(t *testing.T) {
-	m := newOnboardingModel(OnboardingOptions{NeedUser: true, NeedCookie: true})
-	user, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	result := typeAndEdit(user).(onboardingModel)
+	m := newOnboardingModel("")
+	result := typeAndEdit(m).(onboardingModel)
 	if result.username.Value() != "quiet?/h" || result.result.Cancelled {
 		t.Fatal("could not edit onboarding username")
 	}
-	cookie, _ := result.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	result = typeAndEdit(cookie).(onboardingModel)
-	if result.cookie.Value() != "quiet?/h" || result.result.Cancelled || result.cookieHelp {
-		t.Fatal("could not edit onboarding cookie")
+}
+
+func TestOpenProfileInOneStep(t *testing.T) {
+	for _, input := range []string{"reader_1", "https://letterboxd.com/reader_1/", "letterboxd.com/reader_1/"} {
+		m := newOnboardingModel(input)
+		next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+		if cmd == nil || next.(onboardingModel).result.Username != "reader_1" {
+			t.Fatalf("failed to open profile from %q", input)
+		}
 	}
-	help, _ := result.Update(tea.KeyMsg{Type: tea.KeyF1})
-	if !help.(onboardingModel).cookieHelp {
-		t.Fatal("F1 did not open cookie help")
-	}
-	back, _ := help.Update(tea.KeyMsg{Type: tea.KeyEsc})
-	if back.(onboardingModel).cookieHelp {
-		t.Fatal("Esc did not close cookie help")
+	for _, invalid := range []string{"https://example.com/member/", "https://letterboxd.com/film/example/", "a/b", ""} {
+		if setupUsername(invalid) != "" {
+			t.Errorf("accepted %q", invalid)
+		}
 	}
 }
