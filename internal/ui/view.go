@@ -316,6 +316,14 @@ func renderSearchResults(m Model, theme themeStyles) string {
 }
 
 func renderFilm(m Model, theme themeStyles) string {
+	content := renderFilmDetails(m, theme)
+	if m.filmBrowserFailed {
+		return theme.rateLow.Render("Couldn’t open the film in your browser.") + "\n" + content
+	}
+	return content
+}
+
+func renderFilmDetails(m Model, theme themeStyles) string {
 	if m.filmErr != nil {
 		return theme.dim.Render("Error: " + m.filmErr.Error())
 	}

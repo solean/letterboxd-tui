@@ -64,8 +64,8 @@ func TestRenderHelpVariants(t *testing.T) {
 		t.Fatalf("unexpected film help: %q", out)
 	}
 	m.client = nil
-	if out := renderHelp(m, theme, 120); strings.Contains(out, "watchlist") || strings.Contains(out, "log entry") {
-		t.Fatalf("expected cookie-required actions hidden: %q", out)
+	if out := renderHelp(m, theme, 120); !strings.Contains(out, "watchlist on website") || !strings.Contains(out, "log on website") {
+		t.Fatalf("expected browser shortcuts: %q", out)
 	}
 	m = NewModel("jane", nil)
 	m.profileModal = true

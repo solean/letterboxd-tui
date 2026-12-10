@@ -115,6 +115,7 @@ type Model struct {
 	cookieStatus             string
 	cookieSaving             bool
 	cookiePending            string
+	filmBrowserFailed        bool
 	watchlistStatus          string
 	watchlistPending         bool
 	diarySort                diarySort
@@ -894,6 +895,7 @@ func (m Model) openSelectedModalFilm() Model {
 		return m
 	}
 	m.filmRequestID++
+	m.filmBrowserFailed = false
 	m.film = letterboxd.Film{URL: filmURL}
 	m.filmErr = nil
 	m.popReviews = nil
@@ -965,6 +967,7 @@ func (m Model) openSelectedFilm() Model {
 		return m
 	}
 	m.filmRequestID++
+	m.filmBrowserFailed = false
 	m.film = letterboxd.Film{URL: filmURL}
 	m.filmErr = nil
 	m.popReviews = nil

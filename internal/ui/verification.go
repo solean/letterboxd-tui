@@ -49,7 +49,10 @@ func (m *Model) verificationResult(slot tab, err error, pageURL string, retry fu
 	switch slot {
 	case tabFilm, verifyPopular, verifyFriends, verifyWatchlistWrite, verifyDiaryWrite:
 		n.requestID = m.filmRequestID
-		n.url = filmVerificationURL(pageURL)
+		n.url = filmWebsiteURL(pageURL)
+		if n.url == "" {
+			n.url = letterboxd.BaseURL + "/"
+		}
 	case tabSearch:
 		n.requestID = m.searchRequestID
 	}
@@ -159,12 +162,10 @@ func searchBrowserURL(query string) string {
 
 // Some film links point to member activity or include tracking parameters.
 // Hand off a public film page and leave request-specific details in the TUI.
-func filmVerificationURL(rawURL string) string {
+func filmWebsiteURL(rawURL string) string {
 	page, err := url.Parse(rawURL)
-	if err == nil {
-		if canonical := letterboxd.NormalizeFilmURL(page.EscapedPath()); canonical != "" {
-			return canonical
-		}
+	if err != nil {
+		return ""
 	}
-	return letterboxd.BaseURL + "/"
+	return letterboxd.NormalizeFilmURL(page.EscapedPath())
 }

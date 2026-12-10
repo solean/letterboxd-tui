@@ -351,13 +351,15 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return m, fetchProfileCmd(m.client, m.profileUser)
 				}
 			}
+		case m.activeTab == tabFilm && !m.hasCookie() && key.Matches(ev, m.keys.Log, m.keys.WatchlistAdd, m.keys.WatchlistRemove):
+			return m, openFilmWebsiteCmd(m.film.URL, m.filmRequestID)
 		case key.Matches(ev, m.keys.Log):
-			if m.activeTab == tabFilm && m.hasCookie() {
+			if m.activeTab == tabFilm {
 				m = m.startLogModal()
 				return m, m.logSpinner.Tick
 			}
 		case key.Matches(ev, m.keys.WatchlistAdd):
-			if m.activeTab == tabFilm && m.hasCookie() {
+			if m.activeTab == tabFilm {
 				if m.watchlistPending {
 					return m, nil
 				}
@@ -376,7 +378,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, setWatchlistCmd(m.client, m.watchlistRequestID, req, true)
 			}
 		case key.Matches(ev, m.keys.WatchlistRemove):
-			if m.activeTab == tabFilm && m.hasCookie() {
+			if m.activeTab == tabFilm {
 				if m.watchlistPending {
 					return m, nil
 				}
@@ -401,7 +403,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			} else if m.activeTab == tabProfile {
 				return m, openBrowserCmd(letterboxd.ProfileURL(m.profileUser))
 			} else if m.activeTab == tabFilm {
-				return m, openBrowserCmd(m.film.URL)
+				return m, openFilmWebsiteCmd(m.film.URL, m.filmRequestID)
 			}
 		case key.Matches(ev, m.keys.Cancel):
 			if m.activeTab == tabFilm {
@@ -544,6 +546,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.loading = false
 			return m, nil
 		}
+		if ev.film.URL == "" {
+			ev.film.URL = m.film.URL
+		}
 		m.film = ev.film
 		m.filmErr = logRequestError("film fetch", ev.err)
 		m.loading = false
@@ -637,6 +642,15 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case errMsg:
 		m.diaryErr = logRequestError("activity tab", ev.err)
 		m.loading = false
+	case filmWebsiteMsg:
+		if ev.err != nil {
+			logging.LogError("open film in browser", ev.err)
+		}
+		if m.activeTab == tabFilm && m.filmRequestID == ev.requestID {
+			m.filmBrowserFailed = ev.err != nil
+			m.refreshModalViewport()
+		}
+		return m, nil
 	case openMsg:
 		if ev.err != nil {
 			logging.LogError("open browser", ev.err)
