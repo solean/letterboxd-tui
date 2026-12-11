@@ -142,6 +142,7 @@ Flags:
 - `-user <name>`: override the configured Letterboxd username for this run
 - `-setup`: run first-time setup
 - `-no-cookie`: run without a stored cookie
+- `-logout`: forget the saved TUI session and keep the configured profile
 - `-version`: print version and exit
 - `-debug`: include debug errors (stack traces, HTTP details)
 

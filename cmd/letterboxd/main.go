@@ -21,10 +21,12 @@ func main() {
 	var userFlag string
 	var setupFlag bool
 	var noCookieFlag bool
+	var logoutFlag bool
 	var versionFlag bool
 	var debugFlag bool
 	flag.StringVar(&userFlag, "user", "", "Letterboxd username (override config)")
 	flag.BoolVar(&setupFlag, "setup", false, "Run first-time setup")
+	flag.BoolVar(&logoutFlag, "logout", false, "Forget the saved TUI session and exit")
 	flag.BoolVar(&noCookieFlag, "no-cookie", false, "Run without a stored cookie")
 	flag.BoolVar(&versionFlag, "version", false, "Print version and exit")
 	flag.BoolVar(&debugFlag, "debug", false, "Show debug errors (stack traces, HTTP details)")
@@ -37,6 +39,14 @@ func main() {
 
 	if versionFlag {
 		fmt.Printf("letterboxd-tui %s\n", version.String())
+		return
+	}
+	if logoutFlag {
+		if err := config.ForgetSession(); err != nil {
+			fmt.Fprintln(os.Stderr, "Could not forget the TUI session:", err)
+			os.Exit(1)
+		}
+		fmt.Println("Signed out of the TUI.")
 		return
 	}
 	if !interactive {
