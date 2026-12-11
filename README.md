@@ -4,10 +4,6 @@ Letterboxd in your terminal. Browse profiles, diary entries, watchlists, activit
 
 ## Screenshots
 
-Onboarding splash
-
-![Onboarding](docs/screenshots/onboarding.png)
-
 Profile overview
 
 ![Profile](docs/screenshots/profile.png)
@@ -89,14 +85,11 @@ If `letterboxd` is not on your PATH, add your Go bin directory (for example, `$(
 
 ## Configuration and authentication
 
-A Letterboxd username is required and is read from the config file created by onboarding.
-You can override it for a session with `-user` (useful for spoofing another profile without changing your config).
+On first launch, enter your username or paste your Letterboxd profile URL and press Enter. The TUI remembers the profile for future launches. Use `-user <name>` to browse a different profile for one session.
 
-A Letterboxd cookie is optional but unlocks additional features:
+On a film page, press `l` to log a film or `w` / `u` to manage your watchlist. With browser access, the shortcut opens the film on Letterboxd, where you finish the action using your browser’s usual sign-in. The browser account performing the action can differ from the profile you are browsing.
 
-- Friends feed
-- Add/remove watchlist items
-- Log diary entries
+For the friends feed and direct writes inside the terminal, you can optionally supply a session from the Profile tab.
 
 To re-run onboarding (updates the config file):
 
@@ -125,7 +118,7 @@ Examples:
 
 If Letterboxd blocks a request from the TUI, press `Ctrl+O` to continue on the website. The page may open normally because the browser and the TUI make separate requests and use separate sessions. Press `Ctrl+R` to retry a read in the TUI or `Ctrl+X` to dismiss the notice. If a diary or watchlist change was interrupted, check its status on Letterboxd before submitting it again.
 
-To enable account actions with an existing session cookie, press `C` on the Profile tab. Enter a replacement and press Enter to save, or Esc to cancel. The field opens empty. Keep the cookie private because it grants access to your account.
+To enable account actions with an existing session cookie, press `C` on the Profile tab. Enter a replacement and press Enter to check it, or Esc to cancel before submitting. The TUI checks the account before saving the session. If the check fails, your previously saved session stays available. Keep the cookie private because it grants access to your account.
 
 ## Usage and key bindings
 
@@ -137,8 +130,8 @@ To enable account actions with an existing session cookie, press `C` on the Prof
 - `o`: open in browser
 - `/`: focus search input (Search tab)
 - `s`: sort (Diary/Watchlist)
-- `l`: log entry (Film view, requires cookie)
-- `w` / `u`: add/remove watchlist (Film view, requires cookie)
+- `l`: log a film (on the website with browser access, or in the TUI with a saved session)
+- `w` / `u`: manage watchlist membership (on the website with browser access, or in the TUI with a saved session)
 - `?`: toggle help
 - `q` or `ctrl+c`: quit
 
@@ -149,6 +142,7 @@ Flags:
 - `-user <name>`: override the configured Letterboxd username for this run
 - `-setup`: run first-time setup
 - `-no-cookie`: run without a stored cookie
+- `-logout`: forget the saved TUI session and keep the configured profile
 - `-version`: print version and exit
 - `-debug`: include debug errors (stack traces, HTTP details)
 

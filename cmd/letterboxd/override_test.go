@@ -7,19 +7,10 @@ import (
 	"github.com/solean/letterboxd-tui/internal/ui"
 )
 
-func TestCookieOnboardingPreservesConfiguredUsername(t *testing.T) {
-	for _, cookie := range []string{"", "com.xk72.webparts.csrf=fixture"} {
-		state := startupState{
-			username:   "guest",
-			needCookie: true,
-			config:     config.Config{Username: "owner"},
-		}
-		state.applyOnboarding(ui.OnboardingResult{Cookie: cookie})
-		if state.username != "guest" || state.config.Username != "owner" {
-			t.Fatalf("unexpected session or saved username: %q, %q", state.username, state.config.Username)
-		}
-		if state.config.Cookie != cookie || state.configDirty != (cookie != "") {
-			t.Fatal("unexpected cookie persistence after onboarding")
-		}
+func TestTemporaryProfileDoesNotChangeSavedAccount(t *testing.T) {
+	state := startupState{username: "guest", config: config.Config{Username: "owner", Cookie: "saved"}}
+	state.applyOnboarding(ui.OnboardingResult{Username: "guest"})
+	if state.config.Username != "owner" || state.config.Cookie != "saved" || state.configDirty {
+		t.Fatal("temporary profile modified saved account")
 	}
 }

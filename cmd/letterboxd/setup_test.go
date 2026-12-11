@@ -1,41 +1,21 @@
 package main
 
 import (
-	"testing"
-
 	"github.com/solean/letterboxd-tui/internal/config"
+	"github.com/solean/letterboxd-tui/internal/ui"
+	"testing"
 )
 
-func TestRestartSetupDropsPreviousCookie(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("HOME", dir)
-	t.Setenv("XDG_CONFIG_HOME", dir)
-	const previousCookie = "com.xk72.webparts.csrf=old"
-	if err := config.Save(config.Config{Username: "original", Cookie: previousCookie}); err != nil {
-		t.Fatal(err)
-	}
-	state, err := resolveStartup("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	state.restartSetup()
-	if state.cookie != "" || !state.needUsername || !state.needCookie {
-		t.Fatal("restarted setup should prompt with an empty cookie")
-	}
-	// The reset is only persisted when the user completes setup.
-	unchanged, err := config.Load()
-	if err != nil || unchanged.Cookie != previousCookie {
-		t.Fatalf("existing config changed before setup finished: %v", err)
-	}
-	state.config.Username = "replacement"
-	if err := config.Save(state.config); err != nil {
-		t.Fatal(err)
-	}
-	next, err := resolveStartup("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if next.username != "replacement" || next.cookie != "" || next.needCookie {
-		t.Fatal("replacement profile inherited credentials from the previous setup")
+func TestSetupKeepsSessionOnlyForSameAccount(t *testing.T) {
+	for _, tc := range []struct{ username, wantCookie string }{{"Owner", "saved"}, {"other", ""}} {
+		state := startupState{needUsername: true, cookie: "saved", config: config.Config{Username: "owner", Cookie: "saved"}}
+		state.applyOnboarding(ui.OnboardingResult{Username: tc.username, Cancelled: true})
+		if state.configDirty || state.config.Cookie != "saved" {
+			t.Fatal("cancel modified setup")
+		}
+		state.applyOnboarding(ui.OnboardingResult{Username: tc.username})
+		if state.username != tc.username || state.config.Username != tc.username || state.cookie != tc.wantCookie || state.config.Cookie != tc.wantCookie || !state.configDirty {
+			t.Errorf("unexpected saved profile or session for %s", tc.username)
+		}
 	}
 }

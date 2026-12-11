@@ -99,6 +99,11 @@ func (m Model) helpMap() helpKeyMap {
 			if !known || inWatchlist {
 				short = append(short, keys.WatchlistRemove)
 			}
+		} else {
+			short = append([]key.Binding{
+				helpBinding(keys.Log, "l", "log on website"),
+				helpBinding(keys.WatchlistAdd, "w/u", "watchlist on website"),
+			}, short...)
 		}
 		short = append(short, keys.Open, back, modalBack, helpToggle, keys.QuitAll)
 		return newHelpKeyMap(short)

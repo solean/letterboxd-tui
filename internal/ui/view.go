@@ -13,6 +13,9 @@ import (
 func (m Model) View() string {
 	theme := newTheme()
 	header := theme.header.Render("Letterboxd TUI") + " " + theme.subtle.Render("@"+m.username)
+	if m.activeTab == tabProfile && m.sessionAccount != "" {
+		header += theme.subtle.Render(" · Connected as @" + m.sessionAccount)
+	}
 	tabLine := renderTabs(m, theme)
 
 	var body string
@@ -316,6 +319,14 @@ func renderSearchResults(m Model, theme themeStyles) string {
 }
 
 func renderFilm(m Model, theme themeStyles) string {
+	content := renderFilmDetails(m, theme)
+	if m.filmBrowserFailed {
+		return theme.rateLow.Render("Couldn’t open the film in your browser.") + "\n" + content
+	}
+	return content
+}
+
+func renderFilmDetails(m Model, theme themeStyles) string {
 	if m.filmErr != nil {
 		return theme.dim.Render("Error: " + m.filmErr.Error())
 	}
@@ -457,10 +468,10 @@ func renderCookieModal(base string, m Model, theme themeStyles) string {
 		field = theme.item.Render(field)
 	}
 
-	actions := ansi.Wrap("Enter save · Esc cancel", width, "")
+	actions := ansi.Wrap("Enter connect · Esc cancel", width, "")
 	bottom := strings.Join([]string{field, actions}, "\n")
-	header := theme.header.Render("Update Letterboxd cookie")
-	hint := theme.subtle.Render("Paste a replacement cookie for this account.")
+	header := theme.header.Render("Connect terminal session")
+	hint := theme.subtle.Render("Paste your Letterboxd cookie to use account actions here.")
 	if status := renderCookieStatus(m, theme, width); status != "" {
 		hint = status
 	}

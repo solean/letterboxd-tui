@@ -21,10 +21,12 @@ func main() {
 	var userFlag string
 	var setupFlag bool
 	var noCookieFlag bool
+	var logoutFlag bool
 	var versionFlag bool
 	var debugFlag bool
 	flag.StringVar(&userFlag, "user", "", "Letterboxd username (override config)")
 	flag.BoolVar(&setupFlag, "setup", false, "Run first-time setup")
+	flag.BoolVar(&logoutFlag, "logout", false, "Forget the saved TUI session and exit")
 	flag.BoolVar(&noCookieFlag, "no-cookie", false, "Run without a stored cookie")
 	flag.BoolVar(&versionFlag, "version", false, "Print version and exit")
 	flag.BoolVar(&debugFlag, "debug", false, "Show debug errors (stack traces, HTTP details)")
@@ -37,6 +39,14 @@ func main() {
 
 	if versionFlag {
 		fmt.Printf("letterboxd-tui %s\n", version.String())
+		return
+	}
+	if logoutFlag {
+		if err := config.ForgetSession(); err != nil {
+			fmt.Fprintln(os.Stderr, "Could not forget the TUI session:", err)
+			os.Exit(1)
+		}
+		fmt.Println("Signed out of the TUI.")
 		return
 	}
 	if !interactive {
@@ -52,20 +62,13 @@ func main() {
 		os.Exit(1)
 	}
 	if setupFlag {
-		state.restartSetup()
+		state.needUsername = true
 	}
 	if noCookieFlag {
 		state.cookie = ""
-		state.needCookie = false
 	}
-	if state.needUsername || state.needCookie {
-		result, err := ui.RunOnboarding(ui.OnboardingOptions{
-			Username:   state.username,
-			Cookie:     state.cookie,
-			NeedUser:   state.needUsername,
-			NeedCookie: state.needCookie,
-			ConfigPath: state.configPath,
-		})
+	if state.needUsername {
+		result, err := ui.RunOnboarding(state.config.Username)
 		if err != nil {
 			logging.LogError("onboarding", err)
 			fmt.Fprintln(os.Stderr, err)
@@ -105,26 +108,12 @@ type startupState struct {
 	username     string
 	cookie       string
 	config       config.Config
-	configPath   string
 	configDirty  bool
 	needUsername bool
-	needCookie   bool
-}
-
-func (s *startupState) restartSetup() {
-	s.username = ""
-	s.cookie = ""
-	s.config.Cookie = ""
-	s.needUsername = true
-	s.needCookie = true
 }
 
 func resolveStartup(userFlag string) (startupState, error) {
 	state := startupState{}
-	if path, err := config.Path(); err == nil {
-		state.configPath = path
-	}
-
 	cfg, err := config.Load()
 	if err != nil {
 		if !errors.Is(err, os.ErrNotExist) {
@@ -148,16 +137,16 @@ func resolveStartup(userFlag string) (startupState, error) {
 }
 
 func (s *startupState) applyOnboarding(result ui.OnboardingResult) {
-	if s.needUsername {
-		s.username = strings.TrimSpace(result.Username)
-		s.config.Username = s.username
-		s.configDirty = true
+	if !s.needUsername || result.Cancelled {
+		return
 	}
-	if cookie := strings.TrimSpace(result.Cookie); s.needCookie && cookie != "" {
-		s.cookie = cookie
-		s.config.Cookie = cookie
-		s.configDirty = true
+	s.username = result.Username
+	if !strings.EqualFold(s.config.Username, result.Username) {
+		s.cookie = ""
+		s.config.Cookie = ""
 	}
+	s.config.Username = result.Username
+	s.configDirty = true
 }
 
 func isInteractiveTTY() bool {

@@ -2,6 +2,7 @@ package config
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 )
@@ -48,5 +49,30 @@ func Save(cfg Config) error {
 		return err
 	}
 	data = append(data, '\n')
-	return os.WriteFile(path, data, 0600)
+	// Replace complete settings so a failed session update preserves the last one.
+	file, err := os.CreateTemp(filepath.Dir(path), ".config-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(file.Name())
+	if _, err := file.Write(data); err != nil {
+		file.Close()
+		return err
+	}
+	if err := file.Close(); err != nil {
+		return err
+	}
+	return os.Rename(file.Name(), path)
+}
+
+func ForgetSession() error {
+	cfg, err := Load()
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil || cfg.Cookie == "" {
+		return err
+	}
+	cfg.Cookie = ""
+	return Save(cfg)
 }

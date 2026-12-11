@@ -78,7 +78,8 @@ type logResultMsg struct {
 }
 
 type cookieSavedMsg struct {
-	err error
+	account string
+	err     error
 }
 
 type watchlistResultMsg struct {
@@ -185,14 +186,27 @@ func saveDiaryEntryCmd(client *letterboxd.Client, req letterboxd.DiaryEntryReque
 	}
 }
 
-func saveCookieCmd(cookie string) tea.Cmd {
+func saveCookieCmd(client *letterboxd.Client, cookie string) tea.Cmd {
 	return func() tea.Msg {
 		cfg, err := config.Load()
 		if err != nil && !errors.Is(err, os.ErrNotExist) {
 			return cookieSavedMsg{err: err}
 		}
-		cfg.Cookie = strings.TrimSpace(cookie)
-		return cookieSavedMsg{err: config.Save(cfg)}
+		account, err := client.SessionUsername(cookie)
+		if errors.Is(err, letterboxd.ErrBrowserVerification) {
+			return cookieSavedMsg{err: errors.New("Letterboxd blocked the session check. Try again later")}
+		}
+		if err != nil {
+			return cookieSavedMsg{err: err}
+		}
+		if cfg.Username != "" && !strings.EqualFold(cfg.Username, account) {
+			return cookieSavedMsg{err: fmt.Errorf("session belongs to @%s. Enter the session for your configured profile", account)}
+		}
+		if cfg.Username == "" {
+			cfg.Username = account
+		}
+		cfg.Cookie = cookie
+		return cookieSavedMsg{account: account, err: config.Save(cfg)}
 	}
 }
 
@@ -203,23 +217,35 @@ func setWatchlistCmd(client *letterboxd.Client, requestID uint64, req letterboxd
 	}
 }
 
+type filmWebsiteMsg struct {
+	requestID uint64
+	err       error
+}
+
+func openFilmWebsiteCmd(rawURL string, requestID uint64) tea.Cmd {
+	return func() tea.Msg {
+		return filmWebsiteMsg{requestID: requestID, err: openBrowser(filmWebsiteURL(rawURL))}
+	}
+}
+
 func openBrowserCmd(url string) tea.Cmd {
 	return func() tea.Msg {
-		if url == "" {
-			return openMsg{err: fmt.Errorf("missing profile URL")}
-		}
-		var cmd *exec.Cmd
-		switch runtime.GOOS {
-		case "darwin":
-			cmd = execCommand("open", url)
-		case "windows":
-			cmd = execCommand("rundll32", "url.dll,FileProtocolHandler", url)
-		default:
-			cmd = execCommand("xdg-open", url)
-		}
-		if err := cmd.Run(); err != nil {
-			return openMsg{err: err}
-		}
-		return openMsg{}
+		return openMsg{err: openBrowser(url)}
 	}
+}
+
+func openBrowser(url string) error {
+	if url == "" {
+		return errors.New("missing page URL")
+	}
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "darwin":
+		cmd = execCommand("open", url)
+	case "windows":
+		cmd = execCommand("rundll32", "url.dll,FileProtocolHandler", url)
+	default:
+		cmd = execCommand("xdg-open", url)
+	}
+	return cmd.Run()
 }
