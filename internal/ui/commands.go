@@ -78,7 +78,8 @@ type logResultMsg struct {
 }
 
 type cookieSavedMsg struct {
-	err error
+	account string
+	err     error
 }
 
 type watchlistResultMsg struct {
@@ -185,14 +186,27 @@ func saveDiaryEntryCmd(client *letterboxd.Client, req letterboxd.DiaryEntryReque
 	}
 }
 
-func saveCookieCmd(cookie string) tea.Cmd {
+func saveCookieCmd(client *letterboxd.Client, cookie string) tea.Cmd {
 	return func() tea.Msg {
 		cfg, err := config.Load()
 		if err != nil && !errors.Is(err, os.ErrNotExist) {
 			return cookieSavedMsg{err: err}
 		}
-		cfg.Cookie = strings.TrimSpace(cookie)
-		return cookieSavedMsg{err: config.Save(cfg)}
+		account, err := client.SessionUsername(cookie)
+		if errors.Is(err, letterboxd.ErrBrowserVerification) {
+			return cookieSavedMsg{err: errors.New("Letterboxd blocked the session check. Try again later")}
+		}
+		if err != nil {
+			return cookieSavedMsg{err: err}
+		}
+		if cfg.Username != "" && !strings.EqualFold(cfg.Username, account) {
+			return cookieSavedMsg{err: fmt.Errorf("session belongs to @%s. Enter the session for your configured profile", account)}
+		}
+		if cfg.Username == "" {
+			cfg.Username = account
+		}
+		cfg.Cookie = cookie
+		return cookieSavedMsg{account: account, err: config.Save(cfg)}
 	}
 }
 

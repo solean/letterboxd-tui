@@ -985,9 +985,13 @@ func (m Model) updateCookieModal(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m.cookieSaving {
 				return m, nil
 			}
-			value := strings.TrimSpace(m.cookieInput.Value())
+			value := sessionCookieValue(m.cookieInput.Value())
 			if value == "" {
 				m.cookieStatus = "Error: Cookie cannot be empty."
+				return m, nil
+			}
+			if strings.ContainsAny(value, "\r\n") {
+				m.cookieStatus = "Enter a single Cookie header."
 				return m, nil
 			}
 			if !cookieHasCSRF(value) {
@@ -996,8 +1000,8 @@ func (m Model) updateCookieModal(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			m.cookiePending = value
 			m.cookieSaving = true
-			m.cookieStatus = "Saving cookie..."
-			return m, saveCookieCmd(value)
+			m.cookieStatus = "Checking Letterboxd account…"
+			return m, saveCookieCmd(m.client, value)
 		}
 	case cookieSavedMsg:
 		m.cookieSaving = false
@@ -1008,6 +1012,7 @@ func (m Model) updateCookieModal(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if m.client != nil {
 			m.client = m.client.WithCookie(m.cookiePending)
+			m.sessionAccount = typed.account
 		}
 		m.cookieInput.Reset()
 		m.cookieInput.Blur()

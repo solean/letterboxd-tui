@@ -92,11 +92,11 @@ func TestCookieDialogPaintAndResize(t *testing.T) {
 				}
 			}
 			row := buf.Line(first + 2)
-			title := strings.Index(row.String(), "Update Letterboxd cookie")
+			title := strings.Index(row.String(), "Connect terminal session")
 			if title < 0 {
 				t.Fatal("missing dialog title")
 			}
-			before, after := row.At(title), row.At(title+len("Update Letterboxd cookie"))
+			before, after := row.At(title), row.At(title+len("Connect terminal session"))
 			if before.Style.Bg != after.Style.Bg {
 				t.Fatal("background changed immediately after the title")
 			}

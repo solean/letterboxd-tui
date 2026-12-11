@@ -114,6 +114,7 @@ type Model struct {
 	cookieInput              textinput.Model
 	cookieStatus             string
 	cookieSaving             bool
+	sessionAccount           string
 	cookiePending            string
 	filmBrowserFailed        bool
 	watchlistStatus          string

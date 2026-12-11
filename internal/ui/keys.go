@@ -32,7 +32,7 @@ type keyMap struct {
 
 func newKeyMap() keyMap {
 	return keyMap{
-		AccountCookie: key.NewBinding(key.WithKeys("C"), key.WithHelp("C", "account cookie")),
+		AccountCookie: key.NewBinding(key.WithKeys("C"), key.WithHelp("C", "terminal session")),
 		Quit: key.NewBinding(
 			key.WithKeys("q"),
 			key.WithHelp("q", "quit"),

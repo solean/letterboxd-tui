@@ -59,6 +59,8 @@ func setupUsername(value string) string {
 			return ""
 		}
 		name = strings.TrimSuffix(strings.TrimPrefix(u.Path, "/"), "/")
+	} else {
+		name = strings.TrimPrefix(name, "@")
 	}
 	if !memberName.MatchString(name) {
 		return ""
@@ -94,7 +96,7 @@ func (m onboardingModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m onboardingModel) View() string {
 	title := lipgloss.NewStyle().Bold(true).Render("Open a Letterboxd profile")
-	rows := []string{title, "", m.username.View()}
+	rows := []string{title, "Log films and manage your watchlist with your browser sign-in.", "", m.username.View()}
 	if m.errorMsg != "" {
 		rows = append(rows, m.errorMsg)
 	}

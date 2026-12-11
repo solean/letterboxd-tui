@@ -70,7 +70,7 @@ func TestShortcutCharactersInOnboarding(t *testing.T) {
 }
 
 func TestOpenProfileInOneStep(t *testing.T) {
-	for _, input := range []string{"reader_1", "https://letterboxd.com/reader_1/", "letterboxd.com/reader_1/"} {
+	for _, input := range []string{"reader_1", "@reader_1", "https://letterboxd.com/reader_1/", "letterboxd.com/reader_1/"} {
 		m := newOnboardingModel(input)
 		next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 		if cmd == nil || next.(onboardingModel).result.Username != "reader_1" {
